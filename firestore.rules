@@ -1,0 +1,121 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidBudgetAmount(val) {
+      return val is number && val >= 0 && val <= 1000000;
+    }
+
+    function isValidGasto(data) {
+      return data.keys().hasAll(['ownerId', 'categoria', 'descricao', 'valor', 'autor', 'data'])
+        && data.keys().hasOnly(['ownerId', 'categoria', 'descricao', 'valor', 'autor', 'data'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.categoria is string
+        && data.categoria.size() >= 1
+        && data.categoria.size() <= 32
+        && data.categoria in ['Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas']
+        && data.descricao is string
+        && data.descricao.size() >= 1
+        && data.descricao.size() <= 160
+        && data.valor is number
+        && data.valor > 0
+        && data.valor <= 1000000
+        && data.autor is string
+        && data.autor.size() >= 1
+        && data.autor.size() <= 16
+        && data.autor in ['Legends', 'Nandaii', 'Ambos']
+        && data.data is timestamp;
+    }
+
+    function isValidMetas(data) {
+      return data.keys().hasAll(['ownerId', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidBudgetAmount(data.Gasolina)
+        && isValidBudgetAmount(data.Transporte)
+        && isValidBudgetAmount(data['Alimentação'])
+        && isValidBudgetAmount(data.Lanche)
+        && isValidBudgetAmount(data.Entretenimento)
+        && isValidBudgetAmount(data.Contas)
+        && data.updatedAt is timestamp;
+    }
+
+    match /gastos/{gastoId} {
+      allow get: if isSignedIn()
+        && isValidId(gastoId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(gastoId)
+        && isValidGasto(incoming())
+        && incoming().data == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(gastoId)
+        && isValidGasto(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().data == existing().data
+        && incoming().diff(existing()).affectedKeys().hasOnly(['categoria', 'descricao', 'valor', 'autor']);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(gastoId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /configuracoes/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidMetas(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidMetas(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

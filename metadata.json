@@ -1,0 +1,6 @@
+{
+  "name": "Gestão Financeira",
+  "description": "Aplicativo de acompanhamento financeiro, planejamento e controle de orçamento mensal com Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestão Orçamentária</title>
+  <meta name="description" content="Aplicativo de acompanhamento financeiro, planejamento e controle de orçamento mensal com Firebase.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%2318181b%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><rect width=%2220%22 height=%2214%22 x=%222%22 y=%225%22 rx=%222%22/><line x1=%222%22 x2=%2222%22 y1=%2210%22 y2=%2210%22/></svg>">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* Suporte a números tabulares para alinhamento decimal preciso */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 min-h-screen p-3 sm:p-6 antialiased font-sans">
+  <div class="max-w-4xl mx-auto space-y-5 sm:space-y-6">
+
+    <!-- Tela de Autenticação Corporativa (Bloqueio por Senha) -->
+    <div id="tela-bloqueio" class="w-full max-w-sm bg-white p-7 sm:p-8 rounded-xl shadow-xs border border-zinc-200 text-center mx-auto mt-12 transition-all">
+      <div class="w-12 h-12 bg-zinc-900 text-white rounded-lg flex items-center justify-center mx-auto mb-4 shadow-xs">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </div>
+
+      <h2 class="text-lg font-semibold tracking-tight text-zinc-900 mb-1">
+        Autenticação de Segurança
+      </h2>
+      <p class="text-xs text-zinc-500 mb-6 leading-relaxed">
+        Informe a credencial corporativa para liberar o acesso ao controle financeiro.
+      </p>
+
+      <div class="space-y-4">
+        <div>
+          <input 
+            type="password" 
+            id="campo-senha" 
+            placeholder="••••" 
+            autocomplete="current-password"
+            onkeydown="if(event.key === 'Enter') validarSenha()"
+            class="w-full px-4 py-2.5 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-center tracking-[0.3em] text-lg font-mono placeholder:tracking-normal placeholder:font-sans placeholder:text-zinc-400 bg-white transition"
+          >
+          <p id="msg-erro" class="text-xs text-zinc-800 font-medium mt-2 hidden flex items-center justify-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-700">
+              <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+            </svg>
+            <span>Credencial incorreta. Verifique os dados e tente novamente.</span>
+          </p>
+        </div>
+
+        <button 
+          type="button" 
+          onclick="validarSenha()"
+          class="w-full bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white font-medium py-2.5 rounded-lg text-xs tracking-wide transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span>Acessar Painel</span>
+        </button>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-zinc-100 flex items-center justify-center text-[11px] text-zinc-400">
+        <span>Sistema Orçamentário • Sessão Criptografada</span>
+      </div>
+    </div>
+
+    <!-- Painel Principal Executivo -->
+    <div id="painel-gastos" class="hidden space-y-5 sm:space-y-6">
+
+      <!-- Topo: Cabeçalho Executivo -->
+      <header class="bg-white px-5 py-4 rounded-xl shadow-xs border border-zinc-200 flex flex-wrap justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight text-zinc-900 leading-tight">
+              Gestão Orçamentária
+            </h1>
+            <p class="text-xs text-zinc-500">Acompanhamento e controle financeiro mensal</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100">
+          <span id="usuario-logado-email" class="hidden text-[11px] font-mono text-zinc-500 truncate max-w-[150px]"></span>
+          <button 
+            id="btn-metas" 
+            onclick="alternarMetas()" 
+            class="text-xs bg-white hover:bg-zinc-50 text-zinc-800 font-medium px-3 py-2 rounded-lg border border-zinc-300 transition flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap shrink-0"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-600">
+              <line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>
+            </svg>
+            <span>Ajustar Metas</span>
+          </button>
+          <button 
+            id="btn-sair-google"
+            onclick="sairDoGoogle()" 
+            class="hidden text-xs text-zinc-500 hover:text-zinc-900 px-2.5 py-2 rounded-lg transition cursor-pointer hover:bg-zinc-100 whitespace-nowrap shrink-0"
+            title="Desconectar conta Google"
+          >
+            Sair
+          </button>
+          <button 
+            onclick="bloquearPainel()" 
+            class="text-xs text-zinc-500 hover:text-zinc-900 px-2.5 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer hover:bg-zinc-100 whitespace-nowrap shrink-0"
+            title="Encerrar sessão protegida"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span>Bloquear</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Barra de Autenticação Firebase (exibida quando desconectado do Google) -->
+      <div id="banner-auth-google" class="bg-white px-5 py-3.5 rounded-xl border border-zinc-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs text-zinc-600">
+          <strong class="text-zinc-900 font-semibold">Sincronização na nuvem:</strong>
+          <span>Conecte sua conta Google para salvar e sincronizar lançamentos e metas no Firestore.</span>
+        </div>
+        <button
+          id="btn-entrar-google"
+          type="button"
+          onclick="entrarComGoogle()"
+          class="bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium px-3.5 py-2 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
+        >
+          Entrar com Google
+        </button>
+      </div>
+
+      <!-- Resumo Consolidado do Período (KPI Card Escuro) -->
+      <section class="bg-zinc-900 text-white p-5 rounded-xl shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+          <div class="flex items-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-400">
+              <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
+            </svg>
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+              Resumo Consolidado do Período
+            </span>
+          </div>
+          <span id="porcentagem-geral-badge" class="text-xs font-mono tabular-nums px-2.5 py-0.5 rounded border border-zinc-700 bg-zinc-800/80 text-zinc-200">
+            0% do limite
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 sm:gap-4">
+          <div>
+            <p class="text-[11px] text-zinc-400 mb-0.5">Meta Estipulada</p>
+            <p id="kpi-meta-total" class="text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-100">
+              R$ 0,00
+            </p>
+          </div>
+          <div>
+            <p class="text-[11px] text-zinc-400 mb-0.5">Total Realizado</p>
+            <p id="kpi-gasto-total" class="text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-100">
+              R$ 0,00
+            </p>
+          </div>
+          <div>
+            <p class="text-[11px] text-zinc-400 mb-0.5">Saldo Disponível</p>
+            <p id="kpi-saldo-restante" class="text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-100">
+              R$ 0,00
+            </p>
+          </div>
+        </div>
+
+        <div class="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
+          <div id="kpi-barra-progresso" class="h-2 rounded-full bg-zinc-200 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </section>
+
+      <!-- Resumo por Responsável (Legends, Nandaii, Ambos) -->
+      <section class="bg-white p-5 rounded-xl shadow-xs border border-zinc-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-md bg-zinc-100 text-zinc-800 flex items-center justify-center shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-zinc-900">
+                Distribuição por Responsável
+              </h2>
+              <p class="text-[11px] text-zinc-500">
+                Aporte individual e despesas compartilhadas
+              </p>
+            </div>
+          </div>
+
+          <div class="text-xs text-zinc-500 flex items-center gap-2">
+            <span>Total Processado:</span>
+            <span id="responsavel-total-geral" class="font-mono tabular-nums font-semibold text-zinc-900 bg-zinc-100 px-2 py-0.5 rounded border border-zinc-200">
+              R$ 0,00
+            </span>
+          </div>
+        </div>
+
+        <!-- Cards dos 3 Responsáveis -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Legends -->
+          <div id="card-autor-legends" onclick="alternarFiltroAutor('Legends')" class="p-4 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white transition cursor-pointer flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-6 h-6 rounded bg-zinc-200 text-zinc-700 flex items-center justify-center text-xs">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </div>
+                  <span class="font-semibold text-xs tracking-tight">Legends</span>
+                </div>
+                <span id="pct-legends" class="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700">0%</span>
+              </div>
+              <p id="total-legends" class="text-xl font-mono tabular-nums font-semibold tracking-tight my-1.5">R$ 0,00</p>
+            </div>
+            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-zinc-200 text-zinc-500">
+              <span id="qtd-legends">0 lançamentos</span>
+              <span id="label-filtro-legends" class="font-medium text-zinc-800">Filtrar</span>
+            </div>
+          </div>
+
+          <!-- Nandaii -->
+          <div id="card-autor-nandaii" onclick="alternarFiltroAutor('Nandaii')" class="p-4 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white transition cursor-pointer flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-6 h-6 rounded bg-zinc-200 text-zinc-700 flex items-center justify-center text-xs">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </div>
+                  <span class="font-semibold text-xs tracking-tight">Nandaii</span>
+                </div>
+                <span id="pct-nandaii" class="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700">0%</span>
+              </div>
+              <p id="total-nandaii" class="text-xl font-mono tabular-nums font-semibold tracking-tight my-1.5">R$ 0,00</p>
+            </div>
+            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-zinc-200 text-zinc-500">
+              <span id="qtd-nandaii">0 lançamentos</span>
+              <span id="label-filtro-nandaii" class="font-medium text-zinc-800">Filtrar</span>
+            </div>
+          </div>
+
+          <!-- Ambos -->
+          <div id="card-autor-ambos" onclick="alternarFiltroAutor('Ambos')" class="p-4 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white transition cursor-pointer flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-6 h-6 rounded bg-zinc-200 text-zinc-700 flex items-center justify-center text-xs">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  </div>
+                  <span class="font-semibold text-xs tracking-tight">Ambos</span>
+                </div>
+                <span id="pct-ambos" class="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700">0%</span>
+              </div>
+              <p id="total-ambos" class="text-xl font-mono tabular-nums font-semibold tracking-tight my-1.5">R$ 0,00</p>
+            </div>
+            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-zinc-200 text-zinc-500">
+              <span id="qtd-ambos">0 lançamentos</span>
+              <span id="label-filtro-ambos" class="font-medium text-zinc-800">Filtrar</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de Divisão Monocromática -->
+        <div class="pt-2">
+          <div class="flex flex-wrap justify-between items-center text-[11px] text-zinc-500 mb-1.5 gap-2">
+            <span>Composição proporcional do orçamento executado:</span>
+            <div class="flex items-center gap-4 text-zinc-700 font-mono text-[11px]">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-zinc-950 inline-block"></span>
+                Legends: <span id="legenda-pct-legends">0%</span>
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-zinc-600 inline-block"></span>
+                Nandaii: <span id="legenda-pct-nandaii">0%</span>
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-zinc-400 inline-block"></span>
+                Ambos: <span id="legenda-pct-ambos">0%</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="w-full bg-zinc-100 rounded-full h-2 overflow-hidden flex border border-zinc-200/60">
+            <div id="barra-prop-legends" class="bg-zinc-950 h-full transition-all duration-300" style="width: 0%"></div>
+            <div id="barra-prop-nandaii" class="bg-zinc-600 h-full transition-all duration-300" style="width: 0%"></div>
+            <div id="barra-prop-ambos" class="bg-zinc-400 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Gráfico de Barras por Categoria (Chart.js Monocromático) -->
+      <section class="bg-white p-5 rounded-xl shadow-xs border border-zinc-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-7 h-7 rounded-md bg-zinc-100 text-zinc-900 flex items-center justify-center shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-zinc-900">
+                Comparativo Setorial de Despesas
+              </h2>
+              <p class="text-[11px] text-zinc-500">
+                Relação entre limite orçado e execução real por categoria
+              </p>
+            </div>
+          </div>
+
+          <div class="inline-flex bg-zinc-100 p-0.5 rounded-lg border border-zinc-200 text-xs">
+            <button 
+              id="btn-modo-comparativo"
+              type="button" 
+              onclick="definirModoGrafico('comparativo')"
+              class="px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs bg-white text-zinc-900 shadow-xs"
+            >
+              Gasto vs Meta
+            </button>
+            <button 
+              id="btn-modo-apenas-gastos"
+              type="button" 
+              onclick="definirModoGrafico('apenas_gastos')"
+              class="px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs text-zinc-600 hover:text-zinc-900"
+            >
+              Apenas Gastos
+            </button>
+          </div>
+        </div>
+
+        <div class="h-64 w-full relative pt-2">
+          <canvas id="canvas-grafico-barras"></canvas>
+        </div>
+      </section>
+
+      <!-- Grade de Categorias -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            Execução por Categoria
+          </h2>
+          <span class="text-[11px] text-zinc-400 font-mono">6 categorias ativas</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5" id="cards-categorias"></div>
+      </div>
+
+      <!-- Formulário de Novo Gasto -->
+      <form id="form-gasto" onsubmit="adicionarDespesa(event)" class="bg-white p-5 rounded-xl shadow-xs border border-zinc-200 space-y-4">
+        <div class="flex items-center justify-between border-b border-zinc-100 pb-2.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-800">
+              <path d="M5 12h14"/><path d="M12 5v14"/>
+            </svg>
+            <span>Novo Lançamento Orçamentário</span>
+          </h2>
+          <span class="text-[11px] text-zinc-400">Sincronização em tempo real</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-1">
+            <label class="block text-xs font-medium text-zinc-700 mb-1">Categoria</label>
+            <select id="categoria" class="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-sm bg-white">
+              <option value="Gasolina">Gasolina</option>
+              <option value="Transporte">Transporte</option>
+              <option value="Alimentação">Alimentação</option>
+              <option value="Lanche">Lanche</option>
+              <option value="Entretenimento">Entretenimento</option>
+              <option value="Contas">Contas</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-zinc-700 mb-1">Descrição do Débito</label>
+            <input type="text" id="desc" maxlength="160" placeholder="Identificação da despesa ou fornecedor..." required
+              class="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-sm">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 mb-1">Valor (R$)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-xs font-mono font-medium">R$</span>
+              <input type="number" step="0.01" min="0.01" max="1000000" id="valor" placeholder="0,00" required
+                class="w-full pl-9 pr-3 py-2 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-sm font-mono">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 mb-1">Responsável pelo Lançamento</label>
+            <select id="autor" class="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-sm bg-white">
+              <option value="Legends">Legends</option>
+              <option value="Nandaii">Nandaii</option>
+              <option value="Ambos">Ambos</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-submit-gasto" class="w-full bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white font-medium py-2.5 rounded-lg transition text-xs tracking-wide cursor-pointer shadow-xs flex items-center justify-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14"/><path d="M12 5v14"/>
+          </svg>
+          <span>Registrar Lançamento</span>
+        </button>
+      </form>
+
+      <!-- Histórico / Livro-Razão -->
+      <section class="bg-white p-5 rounded-xl shadow-xs border border-zinc-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-zinc-100 pb-3">
+          <div>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              Histórico de Lançamentos
+            </h2>
+            <p id="total-registros-texto" class="text-[11px] text-zinc-400 font-mono">0 registros listados</p>
+          </div>
+
+          <!-- Filtros -->
+          <div class="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
+            <div class="relative flex-1 sm:w-48">
+              <input 
+                type="text" 
+                id="campo-busca"
+                placeholder="Buscar lançamento..."
+                oninput="filtrarEAtualizarLista()"
+                class="w-full px-3 py-1.5 border border-zinc-300 rounded-md text-xs focus:ring-1 focus:ring-zinc-900 focus:outline-none bg-zinc-50 focus:bg-white"
+              >
+            </div>
+
+            <select id="filtro-autor-select" onchange="filtrarEAtualizarLista()" class="px-2.5 py-1.5 border border-zinc-300 rounded-md text-xs bg-zinc-50 focus:outline-none">
+              <option value="Todos">Todos os autores</option>
+              <option value="Legends">Legends</option>
+              <option value="Nandaii">Nandaii</option>
+              <option value="Ambos">Ambos</option>
+            </select>
+
+            <select id="filtro-categoria-select" onchange="filtrarEAtualizarLista()" class="px-2.5 py-1.5 border border-zinc-300 rounded-md text-xs bg-zinc-50 focus:outline-none">
+              <option value="Todas">Todas categorias</option>
+              <option value="Gasolina">Gasolina</option>
+              <option value="Transporte">Transporte</option>
+              <option value="Alimentação">Alimentação</option>
+              <option value="Lanche">Lanche</option>
+              <option value="Entretenimento">Entretenimento</option>
+              <option value="Contas">Contas</option>
+            </select>
+          </div>
+        </div>
+
+        <ul id="lista-gastos" class="divide-y divide-zinc-100 text-sm">
+          <li class="py-8 text-zinc-400 text-center text-xs">A sincronizar lançamentos...</li>
+        </ul>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Modal de Metas (Overlay Centralizado) -->
+  <div 
+    id="modal-metas" 
+    onclick="if(event.target === this) fecharMetas()" 
+    class="hidden fixed inset-0 z-50 bg-zinc-950/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="titulo-modal-metas"
+  >
+    <form 
+      id="form-metas" 
+      onsubmit="guardarMetas(event)" 
+      class="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-xl border border-zinc-200 shadow-xl space-y-4"
+    >
+      <div class="flex justify-between items-center border-b border-zinc-100 pb-3">
+        <div class="flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-700">
+            <line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>
+          </svg>
+          <h3 id="titulo-modal-metas" class="font-semibold text-sm text-zinc-900">
+            Definir Teto Orçamentário por Categoria (R$)
+          </h3>
+        </div>
+        <button type="button" onclick="fecharMetas()" class="text-zinc-400 hover:text-zinc-700 p-1.5 rounded-md hover:bg-zinc-100 transition cursor-pointer" title="Fechar">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs" id="inputs-metas"></div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-zinc-100">
+        <button type="button" onclick="fecharMetas()" class="text-xs px-4 py-2 rounded-lg font-medium text-zinc-600 hover:bg-zinc-100 transition cursor-pointer">
+          Cancelar
+        </button>
+        <button type="submit" id="btn-salvar-metas" class="bg-zinc-900 text-white text-xs px-4 py-2 rounded-lg font-medium hover:bg-zinc-800 transition cursor-pointer shadow-sm">
+          Salvar Metas
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toast de Feedback -->
+  <div id="toast-notificacao" class="hidden fixed bottom-5 right-5 z-50 max-w-xs bg-zinc-900 text-white text-xs font-medium px-4 py-3 rounded-lg shadow-lg border border-zinc-800 transition-all"></div>
+
+  <!-- Script Global & Lógica da Aplicação -->
+  <script>
+    const SENHA_SECRETA = "2211";
+    let modoGraficoAtual = "comparativo";
+    let filtroAutorAtivo = "Todos";
+
+    // Ícones vetoriais inline em SVG para cada categoria
+    const ICONES_CATEGORIA_SVG = {
+      "Gasolina": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>',
+      "Transporte": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4C2.9 6 1.9 6.8 1.6 7.8L.2 12.8c-.1.4-.2.8-.2 1.2 0 .4.1.8.2 1.2.3 1.1.8 2.8.8 2.8h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>',
+      "Alimentação": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>',
+      "Lanche": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h12Z"/><path d="M6 2v2"/></svg>',
+      "Entretenimento": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><rect width="20" height="20" x="2" y="2" rx="2.18" ry="2.18"/><line x1="7" x2="7" y1="2" y2="22"/><line x1="17" x2="17" y1="2" y2="22"/><line x1="2" x2="22" y1="12" y2="12"/><line x1="2" x2="7" y1="7" y2="7"/><line x1="2" x2="7" y1="17" y2="17"/><line x1="17" x2="22" y1="17" y2="17"/><line x1="17" x2="22" y1="7" y2="7"/></svg>',
+      "Contas": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>'
+    };
+
+    function validarSenha() {
+      const campo = document.getElementById("campo-senha");
+      const msgErro = document.getElementById("msg-erro");
+      if (campo.value.trim() === SENHA_SECRETA) {
+        localStorage.setItem("acesso_autorizado", "true");
+        msgErro.classList.add("hidden");
+        document.getElementById("tela-bloqueio").classList.add("hidden");
+        document.getElementById("painel-gastos").classList.remove("hidden");
+        if (window.conectarFirebase) window.conectarFirebase();
+      } else {
+        msgErro.classList.remove("hidden");
+      }
+    }
+
+    function bloquearPainel() {
+      localStorage.removeItem("acesso_autorizado");
+      fecharMetas();
+      document.getElementById("painel-gastos").classList.add("hidden");
+      document.getElementById("tela-bloqueio").classList.remove("hidden");
+      document.getElementById("campo-senha").value = "";
+    }
+
+    function fecharMetas() {
+      const modal = document.getElementById("modal-metas");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function alternarMetas() {
+      const modal = document.getElementById("modal-metas");
+      if (!modal) return;
+      const estavaFechado = modal.classList.contains("hidden");
+      if (estavaFechado) {
+        if (window.renderizarCamposMetas) window.renderizarCamposMetas();
+        modal.classList.remove("hidden");
+        const primeiroInput = modal.querySelector("input");
+        if (primeiroInput) primeiroInput.focus();
+      } else {
+        modal.classList.add("hidden");
+      }
+    }
+
+    let toastTimer = null;
+    function mostrarToast(mensagem, isAviso = false) {
+      const toast = document.getElementById("toast-notificacao");
+      if (!toast) return;
+      toast.textContent = mensagem;
+      toast.className = isAviso
+        ? "fixed bottom-5 right-5 z-50 max-w-xs bg-zinc-800 text-zinc-100 text-xs font-medium px-4 py-3 rounded-lg shadow-lg border border-zinc-600 transition-all"
+        : "fixed bottom-5 right-5 z-50 max-w-xs bg-zinc-900 text-white text-xs font-medium px-4 py-3 rounded-lg shadow-lg border border-zinc-800 transition-all";
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 3200);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") fecharMetas();
+    });
+
+    function definirModoGrafico(modo) {
+      modoGraficoAtual = modo;
+      const btnComp = document.getElementById("btn-modo-comparativo");
+      const btnGastos = document.getElementById("btn-modo-apenas-gastos");
+      if (modo === "comparativo") {
+        btnComp.className = "px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs bg-white text-zinc-900 shadow-xs";
+        btnGastos.className = "px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs text-zinc-600 hover:text-zinc-900";
+      } else {
+        btnGastos.className = "px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs bg-white text-zinc-900 shadow-xs";
+        btnComp.className = "px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs text-zinc-600 hover:text-zinc-900";
+      }
+      if (window.atualizarGrafico) window.atualizarGrafico();
+    }
+
+    function alternarFiltroAutor(autor) {
+      const select = document.getElementById("filtro-autor-select");
+      if (filtroAutorAtivo === autor) {
+        filtroAutorAtivo = "Todos";
+      } else {
+        filtroAutorAtivo = autor;
+      }
+      select.value = filtroAutorAtivo;
+      if (window.filtrarEAtualizarLista) window.filtrarEAtualizarLista();
+    }
+
+    if (localStorage.getItem("acesso_autorizado") === "true") {
+      document.getElementById("tela-bloqueio").classList.add("hidden");
+      document.getElementById("painel-gastos").classList.remove("hidden");
+    }
+  </script>
+
+  <!-- Módulo Firebase Firestore & Renderização Completa -->
+  <script type="module">
+    // Import the functions you need from the SDKs you need
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+      from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, getDocFromServer, serverTimestamp } 
+      from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+    // Your web app's Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyC2t22LndN64kAGUPMuk1MxACFJLQbQYjE",
+      authDomain: "gestao-financeira-124f7.firebaseapp.com",
+      projectId: "gestao-financeira-124f7",
+      storageBucket: "gestao-financeira-124f7.firebasestorage.app",
+      messagingSenderId: "77560492972",
+      appId: "1:77560492972:web:6002489e43a8e39dbb0009"
+    };
+    const FIRESTORE_DATABASE_ID = "ai-studio-gestofinanceira-2f38e5d7-d87d-41a7-a328-6ab47ddc08f2";
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app, FIRESTORE_DATABASE_ID);
+    const auth = getAuth(app);
+    const googleProvider = new GoogleAuthProvider();
+    const transacoesCol = collection(db, "gastos");
+    const METAS_BACKUP_KEY = `metas_backup_${firebaseConfig.projectId}`;
+    const GASTOS_BACKUP_KEY = `gastos_backup_${firebaseConfig.projectId}`;
+    const CATEGORIAS_VALIDAS = ["Gasolina", "Transporte", "Alimentação", "Lanche", "Entretenimento", "Contas"];
+    const AUTORES_VALIDOS = ["Legends", "Nandaii", "Ambos"];
+
+    const OperationType = {
+      CREATE: "create",
+      UPDATE: "update",
+      DELETE: "delete",
+      LIST: "list",
+      GET: "get",
+      WRITE: "write"
+    };
+
+    function handleFirestoreError(error, operationType, path) {
+      const currentUser = auth.currentUser;
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        authInfo: {
+          userId: currentUser?.uid ?? null,
+          email: currentUser?.email ?? null,
+          emailVerified: currentUser?.emailVerified ?? null,
+          isAnonymous: currentUser?.isAnonymous ?? null,
+          tenantId: currentUser?.tenantId ?? null,
+          providerInfo: currentUser?.providerData?.map((provider) => ({
+            providerId: provider.providerId,
+            email: provider.email
+          })) || []
+        },
+        operationType,
+        path
+      };
+      console.error("Firestore Error: ", JSON.stringify(errInfo));
+      return errInfo;
+    }
+
+    async function testConnection() {
+      try {
+        await getDocFromServer(doc(db, "test", "connection"));
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("the client is offline")) {
+          console.error("Please check your Firebase configuration.");
+        }
+      }
+    }
+    testConnection();
+
+    let metas = {
+      "Gasolina": 400,
+      "Transporte": 150,
+      "Alimentação": 1200,
+      "Lanche": 200,
+      "Entretenimento": 300,
+      "Contas": 300
+    };
+    let gastosAtuais = [];
+    let iniciado = false;
+    let chartInstance = null;
+    let usuarioAtual = null;
+    let unsubMetas = null;
+    let unsubGastos = null;
+
+    function obterTimestampMs(val) {
+      if (!val) return 0;
+      if (typeof val.toMillis === "function") return val.toMillis();
+      if (typeof val.seconds === "number") return val.seconds * 1000;
+      const ms = new Date(val).getTime();
+      return Number.isFinite(ms) ? ms : 0;
+    }
+
+    function atualizarUIAuth(user) {
+      const banner = document.getElementById("banner-auth-google");
+      const emailEl = document.getElementById("usuario-logado-email");
+      const btnSair = document.getElementById("btn-sair-google");
+      if (user) {
+        if (banner) banner.classList.add("hidden");
+        if (emailEl) {
+          emailEl.textContent = user.email || user.displayName || "Conectado";
+          emailEl.classList.remove("hidden");
+        }
+        if (btnSair) btnSair.classList.remove("hidden");
+      } else {
+        if (banner) banner.classList.remove("hidden");
+        if (emailEl) {
+          emailEl.textContent = "";
+          emailEl.classList.add("hidden");
+        }
+        if (btnSair) btnSair.classList.add("hidden");
+      }
+    }
+
+    function encerrarListenersFirestore() {
+      if (unsubMetas) { unsubMetas(); unsubMetas = null; }
+      if (unsubGastos) { unsubGastos(); unsubGastos = null; }
+    }
+
+    function iniciarListenersUsuario(user) {
+      encerrarListenersFirestore();
+      if (!user) return;
+
+      const metaDocRef = doc(db, "configuracoes", user.uid);
+      unsubMetas = onSnapshot(metaDocRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const dados = docSnap.data();
+          const metasAtualizadas = { ...metas };
+          CATEGORIAS_VALIDAS.forEach(cat => {
+            const num = Number(dados[cat]);
+            if (Number.isFinite(num) && num >= 0) {
+              metasAtualizadas[cat] = num;
+            }
+          });
+          metas = metasAtualizadas;
+          localStorage.setItem(METAS_BACKUP_KEY, JSON.stringify(metas));
+        }
+        const modal = document.getElementById("modal-metas");
+        if (!modal || modal.classList.contains("hidden")) {
+          renderizarCamposMetas();
+        }
+        atualizarInterface();
+      }, (err) => {
+        handleFirestoreError(err, OperationType.GET, `configuracoes/${user.uid}`);
+        atualizarInterface();
+      });
+
+      const q = query(transacoesCol, where("ownerId", "==", user.uid));
+      unsubGastos = onSnapshot(q, (snapshot) => {
+        const lista = [];
+        snapshot.forEach((docItem) => {
+          lista.push({ id: docItem.id, ...docItem.data() });
+        });
+        lista.sort((a, b) => obterTimestampMs(b.data) - obterTimestampMs(a.data));
+        gastosAtuais = lista;
+        localStorage.setItem(GASTOS_BACKUP_KEY, JSON.stringify(gastosAtuais));
+        atualizarInterface();
+      }, (err) => {
+        handleFirestoreError(err, OperationType.LIST, "gastos");
+        const backupGastos = localStorage.getItem(GASTOS_BACKUP_KEY);
+        if (backupGastos) {
+          try { gastosAtuais = JSON.parse(backupGastos); } catch (e) {}
+        }
+        atualizarInterface();
+      });
+    }
+
+    window.entrarComGoogle = async function () {
+      const btn = document.getElementById("btn-entrar-google");
+      if (btn) btn.disabled = true;
+      try {
+        await signInWithPopup(auth, googleProvider);
+        mostrarToast("Conta Google conectada ao Firestore.");
+      } catch (err) {
+        console.error("Erro no login Google:", err);
+        mostrarToast("Não foi possível concluir o login Google.", true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    window.sairDoGoogle = async function () {
+      try {
+        encerrarListenersFirestore();
+        await signOut(auth);
+        mostrarToast("Conta Google desconectada.");
+      } catch (err) {
+        console.error("Erro ao sair:", err);
+      }
+    };
+
+    window.conectarFirebase = function () {
+      if (iniciado) {
+        if (usuarioAtual && !unsubMetas) iniciarListenersUsuario(usuarioAtual);
+        return;
+      }
+      iniciado = true;
+
+      // Recuperar backup local específico deste projeto se houver
+      const backupMetas = localStorage.getItem(METAS_BACKUP_KEY);
+      if (backupMetas) {
+        try { metas = { ...metas, ...JSON.parse(backupMetas) }; } catch (e) {}
+      }
+      const backupGastosInicial = localStorage.getItem(GASTOS_BACKUP_KEY);
+      if (backupGastosInicial) {
+        try { gastosAtuais = JSON.parse(backupGastosInicial); } catch (e) {}
+      }
+
+      renderizarCamposMetas();
+      atualizarInterface();
+
+      onAuthStateChanged(auth, (user) => {
+        usuarioAtual = user;
+        atualizarUIAuth(user);
+        if (user) {
+          iniciarListenersUsuario(user);
+        } else {
+          encerrarListenersFirestore();
+          atualizarInterface();
+        }
+      });
+    };
+
+    function renderizarCamposMetas() {
+      const container = document.getElementById("inputs-metas");
+      if (!container) return;
+      container.innerHTML = "";
+      CATEGORIAS_VALIDAS.forEach(cat => {
+        const div = document.createElement("div");
+        div.className = "bg-zinc-50 p-3 rounded-lg border border-zinc-200";
+
+        const label = document.createElement("label");
+        label.className = "block font-medium text-zinc-700 mb-1.5 flex items-center";
+        label.innerHTML = `${ICONES_CATEGORIA_SVG[cat] || ''}<span>${cat}</span>`;
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "relative";
+
+        const prefix = document.createElement("span");
+        prefix.className = "absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 text-xs font-mono";
+        prefix.textContent = "R$";
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.step = "0.01";
+        input.min = "0";
+        input.max = "1000000";
+        input.required = true;
+        input.dataset.categoria = cat;
+        input.value = Number(metas[cat]) || 0;
+        input.className = "w-full pl-8 pr-2.5 py-2 border border-zinc-300 rounded-md focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 focus:outline-none bg-white font-mono text-xs tabular-nums";
+
+        wrapper.appendChild(prefix);
+        wrapper.appendChild(input);
+        div.appendChild(label);
+        div.appendChild(wrapper);
+        container.appendChild(div);
+      });
+    }
+    window.renderizarCamposMetas = renderizarCamposMetas;
+
+    window.guardarMetas = async function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const campos = document.querySelectorAll('#inputs-metas input[data-categoria]');
+      if (campos.length === 0) return;
+
+      const novasMetas = { ...metas };
+      campos.forEach(campo => {
+        const cat = campo.dataset.categoria;
+        const val = parseFloat(String(campo.value).replace(",", ".").trim());
+        if (cat && CATEGORIAS_VALIDAS.includes(cat) && Number.isFinite(val) && val >= 0) {
+          novasMetas[cat] = Math.min(val, 1000000);
+        }
+      });
+
+      metas = novasMetas;
+      localStorage.setItem(METAS_BACKUP_KEY, JSON.stringify(metas));
+      fecharMetas();
+      atualizarInterface();
+
+      if (!usuarioAtual) {
+        mostrarToast("Metas salvas localmente. Entre com Google para sincronizar.", true);
+        return;
+      }
+
+      const payloadMetas = {
+        ownerId: usuarioAtual.uid,
+        Gasolina: Number(metas["Gasolina"]) || 0,
+        Transporte: Number(metas["Transporte"]) || 0,
+        "Alimentação": Number(metas["Alimentação"]) || 0,
+        Lanche: Number(metas["Lanche"]) || 0,
+        Entretenimento: Number(metas["Entretenimento"]) || 0,
+        Contas: Number(metas["Contas"]) || 0,
+        updatedAt: serverTimestamp()
+      };
+
+      try {
+        await setDoc(doc(db, "configuracoes", usuarioAtual.uid), payloadMetas);
+        mostrarToast("Metas atualizadas e sincronizadas no Firestore.");
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `configuracoes/${usuarioAtual.uid}`);
+        mostrarToast("Metas salvas localmente (erro ao sincronizar no Firestore).", true);
+      }
+    };
+
+    function atualizarInterface() {
+      const cardsContainer = document.getElementById("cards-categorias");
+      const totalPorCategoria = {};
+      Object.keys(metas).forEach(cat => totalPorCategoria[cat] = 0);
+
+      let totalGastoGeral = 0;
+      let totalLegends = 0;
+      let totalNandaii = 0;
+      let totalAmbos = 0;
+      let qtdLegends = 0;
+      let qtdNandaii = 0;
+      let qtdAmbos = 0;
+
+      gastosAtuais.forEach(item => {
+        const val = Number(item.valor) || 0;
+        if (totalPorCategoria[item.categoria] !== undefined) {
+          totalPorCategoria[item.categoria] += val;
+        } else {
+          totalPorCategoria[item.categoria] = val;
+        }
+        totalGastoGeral += val;
+
+        if (item.autor === "Legends") {
+          totalLegends += val;
+          qtdLegends++;
+        } else if (item.autor === "Nandaii") {
+          totalNandaii += val;
+          qtdNandaii++;
+        } else {
+          totalAmbos += val;
+          qtdAmbos++;
+        }
+      });
+
+      const totalEstipuladoGeral = Object.values(metas).reduce((acc, v) => acc + (Number(v) || 0), 0);
+      const saldoRestanteGeral = totalEstipuladoGeral - totalGastoGeral;
+      const porcentagemGeral = totalEstipuladoGeral > 0 ? (totalGastoGeral / totalEstipuladoGeral) * 100 : 0;
+
+      // Atualizar Resumo Geral Escuro (KPI)
+      document.getElementById("kpi-meta-total").innerText = `R$ ${totalEstipuladoGeral.toFixed(2)}`;
+      document.getElementById("kpi-gasto-total").innerText = `R$ ${totalGastoGeral.toFixed(2)}`;
+      const elSaldo = document.getElementById("kpi-saldo-restante");
+      elSaldo.innerText = `R$ ${saldoRestanteGeral.toFixed(2)}`;
+      if (saldoRestanteGeral < 0) {
+        elSaldo.className = "text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-400 underline decoration-zinc-500";
+      } else {
+        elSaldo.className = "text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-100";
+      }
+      document.getElementById("porcentagem-geral-badge").innerText = `${porcentagemGeral.toFixed(0)}% do limite`;
+      document.getElementById("kpi-barra-progresso").style.width = `${Math.min(porcentagemGeral, 100)}%`;
+
+      // Atualizar Responsáveis (Legends, Nandaii, Ambos)
+      document.getElementById("responsavel-total-geral").innerText = `R$ ${totalGastoGeral.toFixed(2)}`;
+      const pctLegends = totalGastoGeral > 0 ? (totalLegends / totalGastoGeral) * 100 : 0;
+      const pctNandaii = totalGastoGeral > 0 ? (totalNandaii / totalGastoGeral) * 100 : 0;
+      const pctAmbos = totalGastoGeral > 0 ? (totalAmbos / totalGastoGeral) * 100 : 0;
+
+      document.getElementById("total-legends").innerText = `R$ ${totalLegends.toFixed(2)}`;
+      document.getElementById("pct-legends").innerText = `${pctLegends.toFixed(0)}%`;
+      document.getElementById("qtd-legends").innerText = `${qtdLegends} ${qtdLegends === 1 ? 'registro' : 'registros'}`;
+
+      document.getElementById("total-nandaii").innerText = `R$ ${totalNandaii.toFixed(2)}`;
+      document.getElementById("pct-nandaii").innerText = `${pctNandaii.toFixed(0)}%`;
+      document.getElementById("qtd-nandaii").innerText = `${qtdNandaii} ${qtdNandaii === 1 ? 'registro' : 'registros'}`;
+
+      document.getElementById("total-ambos").innerText = `R$ ${totalAmbos.toFixed(2)}`;
+      document.getElementById("pct-ambos").innerText = `${pctAmbos.toFixed(0)}%`;
+      document.getElementById("qtd-ambos").innerText = `${qtdAmbos} ${qtdAmbos === 1 ? 'registro' : 'registros'}`;
+
+      document.getElementById("legenda-pct-legends").innerText = `${pctLegends.toFixed(0)}%`;
+      document.getElementById("legenda-pct-nandaii").innerText = `${pctNandaii.toFixed(0)}%`;
+      document.getElementById("legenda-pct-ambos").innerText = `${pctAmbos.toFixed(0)}%`;
+
+      document.getElementById("barra-prop-legends").style.width = `${pctLegends}%`;
+      document.getElementById("barra-prop-nandaii").style.width = `${pctNandaii}%`;
+      document.getElementById("barra-prop-ambos").style.width = `${pctAmbos}%`;
+
+      // Cards de Categorias
+      cardsContainer.innerHTML = "";
+      Object.keys(metas).forEach(cat => {
+        const estipulado = metas[cat] || 0;
+        const gasto = totalPorCategoria[cat] || 0;
+        const restante = estipulado - gasto;
+        const porcentagem = estipulado > 0 ? (gasto / estipulado) * 100 : 0;
+        const iconSvg = ICONES_CATEGORIA_SVG[cat] || '';
+
+        const card = document.createElement("div");
+        card.className = "bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex flex-col justify-between hover:border-zinc-300 transition";
+        card.innerHTML = `
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <span class="font-semibold text-zinc-900 text-sm flex items-center">
+                ${iconSvg}
+                <span>${cat}</span>
+              </span>
+              <span class="text-xs font-mono tabular-nums text-zinc-600 px-1.5 py-0.5 rounded bg-zinc-100">
+                ${porcentagem.toFixed(0)}%
+              </span>
+            </div>
+            <div class="w-full bg-zinc-100 rounded-full h-1.5 mb-3 overflow-hidden">
+              <div class="h-1.5 rounded-full bg-zinc-900 transition-all duration-300" style="width: ${Math.min(porcentagem, 100)}%"></div>
+            </div>
+            <div class="flex justify-between items-baseline mb-2">
+              <span class="text-xs text-zinc-500">Saldo Restante:</span>
+              <span class="text-base font-mono tabular-nums font-semibold ${restante < 0 ? 'text-zinc-900 underline decoration-zinc-400' : 'text-zinc-900'}">
+                R$ ${restante.toFixed(2)}
+              </span>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-zinc-100 flex justify-between text-[11px] text-zinc-500 font-mono">
+            <span>Gasto: <strong class="text-zinc-800">R$ ${gasto.toFixed(2)}</strong></span>
+            <span>Meta: <strong class="text-zinc-800">R$ ${estipulado.toFixed(2)}</strong></span>
+          </div>
+        `;
+        cardsContainer.appendChild(card);
+      });
+
+      // Atualizar Gráfico Chart.js
+      window.atualizarGrafico = function() {
+        const ctx = document.getElementById("canvas-grafico-barras");
+        if (!ctx) return;
+
+        const labels = Object.keys(metas);
+        const gastosData = labels.map(c => totalPorCategoria[c] || 0);
+        const metasData = labels.map(c => metas[c] || 0);
+
+        let datasets = [];
+        if (modoGraficoAtual === "comparativo") {
+          datasets = [
+            {
+              label: "Gasto Realizado (R$)",
+              data: gastosData,
+              backgroundColor: "#18181b",
+              borderRadius: 3,
+              maxBarThickness: 32
+            },
+            {
+              label: "Meta Aprovada (R$)",
+              data: metasData,
+              backgroundColor: "#e4e4e7",
+              borderRadius: 3,
+              maxBarThickness: 32
+            }
+          ];
+        } else {
+          // Apenas Gastos com escala monocromática executiva
+          const coresBarras = labels.map(c => {
+            const pct = metas[c] > 0 ? (totalPorCategoria[c] / metas[c]) * 100 : 0;
+            if (pct > 100) return "#09090b";
+            if (pct > 75) return "#27272a";
+            return "#71717a";
+          });
+          datasets = [
+            {
+              label: "Gasto Realizado (R$)",
+              data: gastosData,
+              backgroundColor: coresBarras,
+              borderRadius: 4,
+              maxBarThickness: 42
+            }
+          ];
+        }
+
+        if (chartInstance) {
+          chartInstance.destroy();
+        }
+
+        chartInstance = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: labels,
+            datasets: datasets
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                display: true,
+                position: "bottom",
+                labels: {
+                  boxWidth: 10,
+                  font: { size: 11, family: "sans-serif" },
+                  color: "#71717a"
+                }
+              },
+              tooltip: {
+                backgroundColor: "#09090b",
+                titleColor: "#fafafa",
+                bodyColor: "#e4e4e7",
+                borderColor: "#27272a",
+                borderWidth: 1,
+                padding: 10,
+                callbacks: {
+                  label: function(context) {
+                    return ` ${context.dataset.label}: R$ ${Number(context.raw).toFixed(2)}`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { font: { size: 11 }, color: "#71717a" }
+              },
+              y: {
+                grid: { color: "#f4f4f5" },
+                ticks: {
+                  font: { size: 10, family: "monospace" },
+                  color: "#71717a",
+                  callback: function(value) { return "R$" + value; }
+                }
+              }
+            }
+          }
+        });
+      };
+
+      window.atualizarGrafico();
+      filtrarEAtualizarLista();
+    }
+
+    window.filtrarEAtualizarLista = function() {
+      const lista = document.getElementById("lista-gastos");
+      const busca = document.getElementById("campo-busca") ? document.getElementById("campo-busca").value.toLowerCase().trim() : "";
+      const filtroAutorSelect = document.getElementById("filtro-autor-select") ? document.getElementById("filtro-autor-select").value : "Todos";
+      const filtroCategoriaSelect = document.getElementById("filtro-categoria-select") ? document.getElementById("filtro-categoria-select").value : "Todas";
+
+      // Atualizar estilos dos cards de autor
+      ["Legends", "Nandaii", "Ambos"].forEach(a => {
+        const card = document.getElementById(`card-autor-${a.toLowerCase()}`);
+        const label = document.getElementById(`label-filtro-${a.toLowerCase()}`);
+        if (card && label) {
+          if (filtroAutorSelect === a) {
+            card.className = "p-4 rounded-lg border border-zinc-900 bg-zinc-900 text-white shadow-xs transition cursor-pointer flex flex-col justify-between";
+            label.innerText = "Ativo ✓";
+          } else {
+            card.className = "p-4 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white text-zinc-900 transition cursor-pointer flex flex-col justify-between";
+            label.innerText = "Filtrar";
+          }
+        }
+      });
+
+      const filtrados = gastosAtuais.filter(item => {
+        const matchAutor = filtroAutorSelect === "Todos" || item.autor === filtroAutorSelect;
+        const matchCategoria = filtroCategoriaSelect === "Todas" || item.categoria === filtroCategoriaSelect;
+        const matchBusca = busca === "" ||
+          (item.descricao && item.descricao.toLowerCase().includes(busca)) ||
+          (item.categoria && item.categoria.toLowerCase().includes(busca)) ||
+          (item.autor && item.autor.toLowerCase().includes(busca));
+        return matchAutor && matchCategoria && matchBusca;
+      });
+
+      document.getElementById("total-registros-texto").innerText = `${filtrados.length} ${filtrados.length === 1 ? 'registro listado' : 'registros listados'}`;
+
+      lista.innerHTML = "";
+      if (filtrados.length === 0) {
+        lista.innerHTML = `<li class="py-8 text-zinc-400 text-center text-xs">${gastosAtuais.length === 0 ? "Nenhum lançamento registrado no período." : "Nenhum lançamento corresponde aos filtros ativos."}</li>`;
+        return;
+      }
+
+      filtrados.forEach(item => {
+        const iconSvg = ICONES_CATEGORIA_SVG[item.categoria] || '';
+        let dataStr = "";
+        if (item.data) {
+          try {
+            const d = item.data.seconds ? new Date(item.data.seconds * 1000) : new Date(item.data);
+            dataStr = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+          } catch (e) {}
+        }
+
+        const li = document.createElement("li");
+        li.className = "py-3 flex justify-between items-center gap-3 hover:bg-zinc-50/80 px-2 rounded-lg transition";
+        li.innerHTML = `
+          <div class="min-w-0 pr-2">
+            <div class="font-medium text-zinc-900 truncate text-sm">${item.descricao || "Sem descrição"}</div>
+            <div class="text-xs text-zinc-500 flex flex-wrap items-center gap-1.5 mt-0.5 font-mono">
+              <span class="inline-flex items-center text-zinc-700">
+                ${iconSvg}
+                <span>${item.categoria}</span>
+              </span>
+              <span class="text-zinc-300">·</span>
+              <span>Pago por <strong class="text-zinc-700 font-sans">${item.autor}</strong></span>
+              ${dataStr ? `<span class="text-zinc-300">·</span><span class="text-[11px] text-zinc-400">${dataStr}</span>` : ""}
+            </div>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="font-mono tabular-nums font-semibold text-zinc-900 text-sm">R$ ${Number(item.valor).toFixed(2)}</span>
+            <button onclick="removerGasto('${item.id}')" class="text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 p-1.5 rounded transition cursor-pointer" title="Remover lançamento">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              </svg>
+            </button>
+          </div>
+        `;
+        lista.appendChild(li);
+      });
+    };
+
+    window.adicionarDespesa = async function (e) {
+      e.preventDefault();
+      const form = document.getElementById("form-gasto");
+      const cat = document.getElementById("categoria").value;
+      const desc = document.getElementById("desc").value.trim().slice(0, 160);
+      const val = parseFloat(document.getElementById("valor").value.replace(",", "."));
+      const aut = document.getElementById("autor").value;
+      const btn = document.getElementById("btn-submit-gasto");
+
+      if (!CATEGORIAS_VALIDAS.includes(cat)) {
+        mostrarToast("Categoria inválida.", true);
+        return;
+      }
+      if (!AUTORES_VALIDOS.includes(aut)) {
+        mostrarToast("Responsável inválido.", true);
+        return;
+      }
+      if (!Number.isFinite(val) || val <= 0 || val > 1000000) {
+        mostrarToast("Informe um valor monetário válido (até R$ 1.000.000).", true);
+        return;
+      }
+      if (!desc) {
+        mostrarToast("Informe uma descrição.", true);
+        return;
+      }
+
+      if (!usuarioAtual) {
+        gastosAtuais.unshift({
+          id: "local_" + Date.now(),
+          categoria: cat,
+          descricao: desc,
+          valor: val,
+          autor: aut,
+          data: new Date().toISOString()
+        });
+        localStorage.setItem(GASTOS_BACKUP_KEY, JSON.stringify(gastosAtuais));
+        form.reset();
+        atualizarInterface();
+        mostrarToast("Salvo localmente. Entre com Google para sincronizar no Firestore.", true);
+        return;
+      }
+
+      btn.disabled = true;
+      const novoGasto = {
+        ownerId: usuarioAtual.uid,
+        categoria: cat,
+        descricao: desc,
+        valor: val,
+        autor: aut,
+        data: serverTimestamp()
+      };
+
+      try {
+        await addDoc(transacoesCol, novoGasto);
+        form.reset();
+        mostrarToast("Lançamento registrado no Firestore.");
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, "gastos");
+        gastosAtuais.unshift({
+          id: "local_" + Date.now(),
+          categoria: cat,
+          descricao: desc,
+          valor: val,
+          autor: aut,
+          data: new Date().toISOString()
+        });
+        localStorage.setItem(GASTOS_BACKUP_KEY, JSON.stringify(gastosAtuais));
+        form.reset();
+        atualizarInterface();
+        mostrarToast("Salvo localmente (erro ao sincronizar no Firestore).", true);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    window.removerGasto = async function (id) {
+      try {
+        if (id.startsWith("local_") || !usuarioAtual) {
+          gastosAtuais = gastosAtuais.filter(g => g.id !== id);
+          localStorage.setItem(GASTOS_BACKUP_KEY, JSON.stringify(gastosAtuais));
+          atualizarInterface();
+        } else {
+          await deleteDoc(doc(db, "gastos", id));
+          mostrarToast("Lançamento removido.");
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `gastos/${id}`);
+        mostrarToast("Erro ao remover lançamento no Firestore.", true);
+      }
+    };
+
+    if (localStorage.getItem("acesso_autorizado") === "true") {
+      window.conectarFirebase();
+    }
+  </script>
+</body>
+</html>

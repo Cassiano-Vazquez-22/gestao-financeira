@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "Gasto": {
+      "title": "Gasto",
+      "description": "Registro individual de despesa financeira pertencente a um usuário autenticado.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do usuário autenticado proprietário do lançamento."
+        },
+        "categoria": {
+          "type": "string",
+          "maxLength": 32,
+          "enum": ["Gasolina", "Transporte", "Alimentação", "Lanche", "Entretenimento", "Contas"],
+          "description": "Categoria orçamentária da despesa."
+        },
+        "descricao": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Descrição da despesa ou fornecedor."
+        },
+        "valor": {
+          "type": "number",
+          "description": "Valor monetário da despesa em reais (maior que 0 e até 1.000.000)."
+        },
+        "autor": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": ["Legends", "Nandaii", "Ambos"],
+          "description": "Responsável pelo pagamento da despesa."
+        },
+        "data": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor no momento da criação do lançamento."
+        }
+      },
+      "required": ["ownerId", "categoria", "descricao", "valor", "autor", "data"]
+    },
+    "Metas": {
+      "title": "Metas",
+      "description": "Limites mensais de orçamento estipulados por categoria para o usuário autenticado.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do usuário autenticado proprietário das metas."
+        },
+        "Gasolina": {
+          "type": "number",
+          "description": "Meta mensal de Gasolina em reais."
+        },
+        "Transporte": {
+          "type": "number",
+          "description": "Meta mensal de Transporte em reais."
+        },
+        "Alimentação": {
+          "type": "number",
+          "description": "Meta mensal de Alimentação em reais."
+        },
+        "Lanche": {
+          "type": "number",
+          "description": "Meta mensal de Lanche em reais."
+        },
+        "Entretenimento": {
+          "type": "number",
+          "description": "Meta mensal de Entretenimento em reais."
+        },
+        "Contas": {
+          "type": "number",
+          "description": "Meta mensal de Contas em reais."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor da última atualização das metas."
+        }
+      },
+      "required": [
+        "ownerId",
+        "Gasolina",
+        "Transporte",
+        "Alimentação",
+        "Lanche",
+        "Entretenimento",
+        "Contas",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/gastos/{gastoId}": {
+      "schema": {
+        "$ref": "#/entities/Gasto"
+      },
+      "description": "Coleção de lançamentos de despesas filtrados por ownerId."
+    },
+    "/configuracoes/{userId}": {
+      "schema": {
+        "$ref": "#/entities/Metas"
+      },
+      "description": "Documento de metas orçamentárias indexado pelo UID do usuário proprietário."
+    }
+  }
+}
