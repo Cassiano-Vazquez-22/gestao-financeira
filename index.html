@@ -602,7 +602,65 @@
       font-size: 20px;
       font-weight: 600;
       letter-spacing: -0.02em;
-      margin: 6px 0 12px;
+      margin: 6px 0 4px;
+    }
+
+    .payer-salary-line {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      min-height: 16px;
+    }
+
+    .payer-card.is-active .payer-salary-line {
+      color: #a1a1aa;
+    }
+
+    /* ---------- Renda Mensal do Casal (Salários) ---------- */
+    .salary-form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      align-items: end;
+    }
+
+    @media (min-width: 640px) {
+      .salary-form-grid {
+        grid-template-columns: 1fr 1fr auto;
+      }
+    }
+
+    .salary-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--bg-subtle);
+    }
+
+    .salary-stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .salary-stat-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    @media (min-width: 640px) {
+      .salary-stat-value {
+        font-size: 16px;
+      }
+    }
+
+    .salary-stat-value.is-over {
+      text-decoration: underline;
+      text-decoration-color: var(--text-faint);
+      text-underline-offset: 3px;
     }
 
     .payer-footer {
@@ -1255,6 +1313,64 @@
         </div>
       </section>
 
+      <!-- Renda Mensal do Casal (Salários) -->
+      <section class="card" aria-label="Renda Mensal do Casal">
+        <div class="section-head section-divider">
+          <div class="section-title-wrap">
+            <div class="section-icon" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="section-title">Renda Mensal do Casal</h2>
+              <p class="section-subtitle">Salários mensais de Legends e Nandaii para acompanhamento de saldo livre</p>
+            </div>
+          </div>
+
+          <div class="section-meta">
+            Renda Combinada: <strong id="renda-header-total" class="mono" style="color:var(--text-primary);">R$ 0,00</strong>
+          </div>
+        </div>
+
+        <form id="form-salarios" class="salary-form-grid">
+          <div>
+            <label for="input-salario-legends" class="field-label">Salário Legends (R$)</label>
+            <div class="currency-wrap">
+              <span class="currency-prefix mono">R$</span>
+              <input type="number" step="0.01" min="0" max="10000000" id="input-salario-legends" placeholder="0,00" class="field-input has-prefix mono">
+            </div>
+          </div>
+
+          <div>
+            <label for="input-salario-nandaii" class="field-label">Salário Nandaii (R$)</label>
+            <div class="currency-wrap">
+              <span class="currency-prefix mono">R$</span>
+              <input type="number" step="0.01" min="0" max="10000000" id="input-salario-nandaii" placeholder="0,00" class="field-input has-prefix mono">
+            </div>
+          </div>
+
+          <button type="submit" id="btn-salvar-salarios" class="btn btn-primary">
+            Salvar Salários
+          </button>
+        </form>
+
+        <div class="salary-summary-strip">
+          <div>
+            <p class="salary-stat-label">Renda Total</p>
+            <p id="renda-total-casal" class="salary-stat-value mono">R$ 0,00</p>
+          </div>
+          <div>
+            <p class="salary-stat-label">Saldo Livre da Renda</p>
+            <p id="renda-saldo-livre" class="salary-stat-value mono">R$ 0,00</p>
+          </div>
+          <div>
+            <p class="salary-stat-label">Comprometimento</p>
+            <p id="renda-comprometimento" class="salary-stat-value mono">0%</p>
+          </div>
+        </div>
+      </section>
+
       <!-- Distribuição por Responsável -->
       <section class="card">
         <div class="section-head section-divider">
@@ -1288,6 +1404,7 @@
                 <span id="pct-legends" class="payer-pct mono">0%</span>
               </div>
               <p id="total-legends" class="payer-amount mono">R$ 0,00</p>
+              <p id="salario-card-legends" class="payer-salary-line mono">Salário não informado</p>
             </div>
             <div class="payer-footer">
               <span id="qtd-legends">0 registros</span>
@@ -1307,6 +1424,7 @@
                 <span id="pct-nandaii" class="payer-pct mono">0%</span>
               </div>
               <p id="total-nandaii" class="payer-amount mono">R$ 0,00</p>
+              <p id="salario-card-nandaii" class="payer-salary-line mono">Salário não informado</p>
             </div>
             <div class="payer-footer">
               <span id="qtd-nandaii">0 registros</span>
@@ -1326,6 +1444,7 @@
                 <span id="pct-ambos" class="payer-pct mono">0%</span>
               </div>
               <p id="total-ambos" class="payer-amount mono">R$ 0,00</p>
+              <p id="salario-card-ambos" class="payer-salary-line mono">Despesas conjuntas</p>
             </div>
             <div class="payer-footer">
               <span id="qtd-ambos">0 registros</span>
@@ -1609,6 +1728,10 @@
       "Entretenimento": 300,
       "Contas": 300
     };
+    let salarios = {
+      Legends: 0,
+      Nandaii: 0
+    };
     let gastosAtuais = [];
     let modoGraficoAtual = "comparativo";
     let filtroAutorAtivo = "Todos";
@@ -1729,7 +1852,7 @@
 
       const emailAtual = user.email.trim().toLowerCase();
 
-      // 1. Metas compartilhadas do casal
+      // 1. Metas e salários compartilhados do casal
       unsubMetas = onSnapshot(metasDocRef, (docSnap) => {
         if (docSnap.exists()) {
           const dados = docSnap.data();
@@ -1741,7 +1864,15 @@
             }
           });
           metas = metasAtualizadas;
+
+          const salLegends = Number(dados.salarioLegends);
+          const salNandaii = Number(dados.salarioNandaii);
+          salarios = {
+            Legends: Number.isFinite(salLegends) && salLegends >= 0 ? salLegends : 0,
+            Nandaii: Number.isFinite(salNandaii) && salNandaii >= 0 ? salNandaii : 0
+          };
         }
+        sincronizarInputsSalarios();
         const modal = document.getElementById("modal-metas");
         if (!modal || modal.classList.contains("hidden")) {
           renderizarCamposMetas();
@@ -1749,7 +1880,7 @@
         atualizarInterface();
       }, (err) => {
         const info = handleFirestoreError(err, OperationType.GET, "configuracoes/casal_metas");
-        exibirAlertaFirestore(`Erro ao carregar metas compartilhadas: ${info.error}`);
+        exibirAlertaFirestore(`Erro ao carregar metas e salários: ${info.error}`);
         atualizarInterface();
       });
 
@@ -1901,6 +2032,73 @@
       if (modal) modal.classList.add("hidden");
     }
 
+    function sincronizarInputsSalarios() {
+      const inputLegends = document.getElementById("input-salario-legends");
+      const inputNandaii = document.getElementById("input-salario-nandaii");
+      if (inputLegends && document.activeElement !== inputLegends) {
+        inputLegends.value = salarios.Legends > 0 ? salarios.Legends : "";
+      }
+      if (inputNandaii && document.activeElement !== inputNandaii) {
+        inputNandaii.value = salarios.Nandaii > 0 ? salarios.Nandaii : "";
+      }
+    }
+
+    function montarPayloadConfiguracao(metasObj, salariosObj) {
+      return {
+        updatedBy: usuarioAtual.uid,
+        Gasolina: Number(metasObj["Gasolina"]) || 0,
+        Transporte: Number(metasObj["Transporte"]) || 0,
+        "Alimentação": Number(metasObj["Alimentação"]) || 0,
+        Lanche: Number(metasObj["Lanche"]) || 0,
+        Entretenimento: Number(metasObj["Entretenimento"]) || 0,
+        Contas: Number(metasObj["Contas"]) || 0,
+        salarioLegends: Number(salariosObj.Legends) || 0,
+        salarioNandaii: Number(salariosObj.Nandaii) || 0,
+        updatedAt: serverTimestamp()
+      };
+    }
+
+    async function guardarSalarios(e) {
+      e.preventDefault();
+      if (!usuarioAtual) {
+        mostrarToast("Faça login para salvar os salários.", true);
+        return;
+      }
+
+      const rawLegends = String(document.getElementById("input-salario-legends").value || "0").replace(",", ".").trim();
+      const rawNandaii = String(document.getElementById("input-salario-nandaii").value || "0").replace(",", ".").trim();
+      const valLegends = rawLegends === "" ? 0 : parseFloat(rawLegends);
+      const valNandaii = rawNandaii === "" ? 0 : parseFloat(rawNandaii);
+
+      if (!Number.isFinite(valLegends) || valLegends < 0 || valLegends > 10000000 ||
+          !Number.isFinite(valNandaii) || valNandaii < 0 || valNandaii > 10000000) {
+        mostrarToast("Informe valores válidos de salário (até R$ 10.000.000,00).", true);
+        return;
+      }
+
+      const novosSalarios = {
+        Legends: valLegends,
+        Nandaii: valNandaii
+      };
+
+      const btn = document.getElementById("btn-salvar-salarios");
+      btn.disabled = true;
+      try {
+        await setDoc(metasDocRef, montarPayloadConfiguracao(metas, novosSalarios));
+        salarios = novosSalarios;
+        sincronizarInputsSalarios();
+        atualizarInterface();
+        ocultarAlertaFirestore();
+        mostrarToast("Salários salvos e compartilhados no Firestore.");
+      } catch (err) {
+        const info = handleFirestoreError(err, OperationType.WRITE, "configuracoes/casal_metas");
+        exibirAlertaFirestore(`Falha ao salvar salários: ${info.error}`);
+        mostrarToast("Erro ao salvar salários no Firestore.", true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     async function guardarMetas(e) {
       e.preventDefault();
       if (!usuarioAtual) {
@@ -1920,20 +2118,9 @@
         }
       });
 
-      const payloadMetas = {
-        updatedBy: usuarioAtual.uid,
-        Gasolina: Number(novasMetas["Gasolina"]) || 0,
-        Transporte: Number(novasMetas["Transporte"]) || 0,
-        "Alimentação": Number(novasMetas["Alimentação"]) || 0,
-        Lanche: Number(novasMetas["Lanche"]) || 0,
-        Entretenimento: Number(novasMetas["Entretenimento"]) || 0,
-        Contas: Number(novasMetas["Contas"]) || 0,
-        updatedAt: serverTimestamp()
-      };
-
       btnSalvar.disabled = true;
       try {
-        await setDoc(metasDocRef, payloadMetas);
+        await setDoc(metasDocRef, montarPayloadConfiguracao(novasMetas, salarios));
         metas = novasMetas;
         fecharMetas();
         atualizarInterface();
@@ -2248,6 +2435,21 @@
       document.getElementById("porcentagem-geral-badge").textContent = `${porcentagemGeral.toFixed(0)}% do limite`;
       document.getElementById("kpi-barra-progresso").style.width = `${Math.min(porcentagemGeral, 100)}%`;
 
+      // Renda Mensal do Casal (Salários)
+      const rendaLegends = Number(salarios.Legends) || 0;
+      const rendaNandaii = Number(salarios.Nandaii) || 0;
+      const rendaTotalCasal = rendaLegends + rendaNandaii;
+      const saldoLivreRenda = rendaTotalCasal - totalGastoGeral;
+      const comprometimentoRenda = rendaTotalCasal > 0 ? (totalGastoGeral / rendaTotalCasal) * 100 : 0;
+
+      document.getElementById("renda-header-total").textContent = formatarMoeda(rendaTotalCasal);
+      document.getElementById("renda-total-casal").textContent = formatarMoeda(rendaTotalCasal);
+      const elSaldoLivre = document.getElementById("renda-saldo-livre");
+      elSaldoLivre.textContent = formatarMoeda(saldoLivreRenda);
+      elSaldoLivre.classList.toggle("is-over", rendaTotalCasal > 0 && saldoLivreRenda < 0);
+      document.getElementById("renda-comprometimento").textContent =
+        rendaTotalCasal > 0 ? `${comprometimentoRenda.toFixed(0)}%` : "0%";
+
       // Responsáveis
       document.getElementById("responsavel-total-geral").textContent = formatarMoeda(totalGastoGeral);
       const pctLegends = totalGastoGeral > 0 ? (totalLegends / totalGastoGeral) * 100 : 0;
@@ -2257,10 +2459,14 @@
       document.getElementById("total-legends").textContent = formatarMoeda(totalLegends);
       document.getElementById("pct-legends").textContent = `${pctLegends.toFixed(0)}%`;
       document.getElementById("qtd-legends").textContent = `${qtdLegends} ${qtdLegends === 1 ? "registro" : "registros"}`;
+      document.getElementById("salario-card-legends").textContent =
+        rendaLegends > 0 ? `Salário: ${formatarMoeda(rendaLegends)}` : "Salário não informado";
 
       document.getElementById("total-nandaii").textContent = formatarMoeda(totalNandaii);
       document.getElementById("pct-nandaii").textContent = `${pctNandaii.toFixed(0)}%`;
       document.getElementById("qtd-nandaii").textContent = `${qtdNandaii} ${qtdNandaii === 1 ? "registro" : "registros"}`;
+      document.getElementById("salario-card-nandaii").textContent =
+        rendaNandaii > 0 ? `Salário: ${formatarMoeda(rendaNandaii)}` : "Salário não informado";
 
       document.getElementById("total-ambos").textContent = formatarMoeda(totalAmbos);
       document.getElementById("pct-ambos").textContent = `${pctAmbos.toFixed(0)}%`;
@@ -2320,6 +2526,7 @@
     document.getElementById("btn-fechar-modal").addEventListener("click", fecharMetas);
     document.getElementById("btn-cancelar-metas").addEventListener("click", fecharMetas);
     document.getElementById("btn-fechar-alerta").addEventListener("click", ocultarAlertaFirestore);
+    document.getElementById("form-salarios").addEventListener("submit", guardarSalarios);
     document.getElementById("form-metas").addEventListener("submit", guardarMetas);
     document.getElementById("form-gasto").addEventListener("submit", adicionarDespesa);
     document.getElementById("campo-busca").addEventListener("input", filtrarEAtualizarLista);

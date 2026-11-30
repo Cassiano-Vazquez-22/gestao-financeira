@@ -45,6 +45,10 @@ service cloud.firestore {
       return val is number && val >= 0 && val <= 1000000;
     }
 
+    function isValidSalaryAmount(val) {
+      return val is number && val >= 0 && val <= 10000000;
+    }
+
     function isValidAllowedEmails(emails) {
       return emails is list
         && emails.size() >= 1
@@ -81,8 +85,8 @@ service cloud.firestore {
     }
 
     function isValidMetas(data) {
-      return data.keys().hasAll(['updatedBy', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt'])
-        && data.keys().hasOnly(['updatedBy', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt'])
+      return data.keys().hasAll(['updatedBy', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'salarioLegends', 'salarioNandaii', 'updatedAt'])
+        && data.keys().hasOnly(['updatedBy', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'salarioLegends', 'salarioNandaii', 'updatedAt'])
         && isValidId(data.updatedBy)
         && data.updatedBy == request.auth.uid
         && isValidBudgetAmount(data.Gasolina)
@@ -91,6 +95,8 @@ service cloud.firestore {
         && isValidBudgetAmount(data.Lanche)
         && isValidBudgetAmount(data.Entretenimento)
         && isValidBudgetAmount(data.Contas)
+        && isValidSalaryAmount(data.salarioLegends)
+        && isValidSalaryAmount(data.salarioNandaii)
         && data.updatedAt is timestamp;
     }
 
@@ -139,7 +145,7 @@ service cloud.firestore {
         && configId == 'casal_metas'
         && isValidMetas(incoming())
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedBy', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'salarioLegends', 'salarioNandaii', 'updatedBy', 'updatedAt']);
 
       allow delete: if false;
     }
