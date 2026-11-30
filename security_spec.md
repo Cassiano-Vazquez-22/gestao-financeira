@@ -1,23 +1,23 @@
-# Security Specification — Gestão Orçamentária
+# Security Specification — Gestão Orçamentária de Casal
 
 ## 1. Data Invariants
 1. **Default-Deny Baseline**: Every path not explicitly matched is denied for all reads and writes.
-2. **Ownership Isolation**: Every `/gastos/{gastoId}` document MUST have `ownerId == request.auth.uid`, and every `/configuracoes/{userId}` document MUST have `userId == request.auth.uid` and `ownerId == request.auth.uid`.
-3. **Verified Identity for Writes**: All write operations (`create`, `update`, `delete`) require an authenticated user with `request.auth.token.email_verified == true`.
-4. **Strict Schema & No Shadow Fields**: Incoming payloads MUST match the exact allowlisted key sets defined in `firebase-blueprint.json` with strict types, enums, string lengths, and numeric bounds.
-5. **Immutable Ownership & Server Timestamps**: `ownerId` and `data` (on `gastos`) cannot be altered after creation; `data` (on create) and `updatedAt` (on create/update) MUST equal `request.time`.
-6. **Secure List Queries**: `allow list` on `/gastos` strictly enforces `resource.data.ownerId == request.auth.uid`; `allow list` on `/configuracoes` is completely denied.
+2. **Couple Email Allowlist & Verified Identity**: All read and write operations require an authenticated user whose `request.auth.token.email_verified == true` AND whose lowercase `request.auth.token.email` is in `authorizedCoupleEmails()`.
+3. **Shared Couple Ledger with Bounded Array Guard**: Every `/gastos/{gastoId}` document MUST store `ownerId == request.auth.uid` (on create, immutable on update) and `allowedEmails` (bounded list of 1–2 allowlisted couple emails containing `request.auth.token.email.lower()`).
+4. **Shared Budget Goals**: `/configuracoes/{configId}` strictly permits `configId == 'casal_metas'` with `updatedBy == request.auth.uid` and `updatedAt == request.time`. `allow list` and `allow delete` are permanently denied.
+5. **Strict Schema & No Shadow Fields**: Incoming payloads MUST match the exact allowlisted key sets defined in `firebase-blueprint.json` with strict types, enums, string lengths, and numeric bounds.
+6. **Secure List Queries**: `allow list` on `/gastos` strictly enforces `isAuthorizedCoupleMember() && request.auth.token.email.lower() in resource.data.allowedEmails` without any `get()` or `exists()` lookups.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads
 1. **Unauthenticated Write**: Creating a `gastos` doc without `request.auth`.
-2. **Unverified Email Write**: Creating a `gastos` doc with `email_verified: false`.
-3. **Identity Spoofing on Create**: Creating a `gastos` doc with `ownerId: "other-user"`.
-4. **Shadow Field Injection on Gasto**: Adding `isAdmin: true` to a `gastos` create payload.
-5. **Client-Spoofed Timestamp**: Creating a `gastos` doc with a past client timestamp instead of `request.time`.
-6. **Invalid Category Enum**: Setting `categoria: "Crypto"` outside the 6 allowed categories.
-7. **Description Resource Exhaustion**: Setting `descricao` to a 500-character string (`> 160`).
-8. **Negative or Zero Expense Value**: Setting `valor: -50` or `valor: 0`.
-9. **ID Poisoning**: Creating a document with an invalid ID containing spaces or > 128 chars.
-10. **Cross-User Metas Hijack**: Writing to `/configuracoes/victim-uid` while authenticated as `attacker-uid`.
-11. **Shadow Field Injection on Metas**: Updating `/configuracoes/{uid}` with an extra field `role: "admin"`.
-12. **Blanket List Scraping**: Listing `/gastos` without filtering by `ownerId == request.auth.uid`, or listing `/configuracoes`.
+2. **Unauthorized Email Read/Write**: Signed-in verified user outside `authorizedCoupleEmails()` attempting to read or create `gastos` or `configuracoes/casal_metas`.
+3. **Unverified Email Spoofing**: Request claiming an authorized couple email with `email_verified: false`.
+4. **Identity Spoofing on Create**: Creating a `gastos` doc with `ownerId: "other-user"`.
+5. **Shadow Field Injection on Gasto**: Adding `isAdmin: true` to a `gastos` create payload.
+6. **Client-Spoofed Timestamp**: Creating a `gastos` doc with a past client timestamp instead of `request.time`.
+7. **AllowedEmails Array Poisoning**: Passing 3+ emails or an unauthorized third-party email in `allowedEmails`.
+8. **Invalid Category Enum**: Setting `categoria: "Crypto"` outside the 6 allowed categories.
+9. **Description Resource Exhaustion**: Setting `descricao` to a 500-character string (`> 160`).
+10. **Negative or Zero Expense Value**: Setting `valor: -50` or `valor: 0`.
+11. **Arbitrary Config Document Write / Hijack**: Writing to `/configuracoes/other_doc` instead of `/configuracoes/casal_metas`, or injecting shadow keys into `casal_metas`.
+12. **Blanket List Scraping**: Listing `/gastos` without `array-contains` on the caller's email, or listing `/configuracoes`.

@@ -4,374 +4,1418 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gestão Orçamentária</title>
-  <meta name="description" content="Aplicativo de acompanhamento financeiro, planejamento e controle de orçamento mensal com Firebase.">
+  <meta name="description" content="Gestor financeiro compartilhado de casal com controle de orçamento mensal, metas por categoria e sincronização em tempo real via Firebase.">
+  <meta property="og:title" content="Gestão Orçamentária">
+  <meta property="og:description" content="Gestor financeiro compartilhado de casal com controle de orçamento mensal, metas por categoria e sincronização em tempo real via Firebase.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%2318181b%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><rect width=%2220%22 height=%2214%22 x=%222%22 y=%225%22 rx=%222%22/><line x1=%222%22 x2=%2222%22 y1=%2210%22 y2=%2210%22/></svg>">
-  
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Chart.js CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Tipografia Editorial & Tabular (Plus Jakarta Sans + JetBrains Mono) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Chart.js via CDN (Zero Build) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 
   <style>
-    /* Suporte a números tabulares para alinhamento decimal preciso */
+    :root {
+      --bg-canvas: #fafafa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f4f4f5;
+      --bg-dark: #18181b;
+      --bg-darker: #09090b;
+      --border-hairline: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --border-dark: #27272a;
+      --text-primary: #18181b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --text-faint: #a1a1aa;
+      --text-on-dark: #fafafa;
+      --text-on-dark-muted: #a1a1aa;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #991b1b;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --shadow-xs: 0 1px 2px rgba(9, 9, 11, 0.04);
+      --shadow-xl: 0 20px 25px -5px rgba(9, 9, 11, 0.14), 0 8px 10px -6px rgba(9, 9, 11, 0.1);
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 12px;
+    }
+
+    @media (min-width: 640px) {
+      body {
+        padding: 24px;
+      }
+    }
+
+    h1, h2, h3, p, ul {
+      margin: 0;
+    }
+
+    ul {
+      padding: 0;
+      list-style: none;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--bg-dark);
+      outline-offset: 2px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    @media (min-width: 640px) {
+      .stack {
+        gap: 24px;
+      }
+    }
+
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xs);
+      padding: 20px;
+    }
+
+    .section-divider {
+      border-bottom: 1px solid var(--bg-subtle);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    /* ---------- Tela de Login Restrito ---------- */
+    .auth-wrapper {
+      min-height: calc(100vh - 48px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 0;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xs);
+      padding: 32px 28px;
+      text-align: center;
+    }
+
+    .auth-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-dark);
+      color: var(--text-on-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+    }
+
+    .auth-title {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+      text-wrap: balance;
+    }
+
+    .auth-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.55;
+      margin-bottom: 24px;
+    }
+
+    .auth-status {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 12px 0;
+    }
+
+    .auth-error {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--danger-border);
+      background-color: var(--danger-bg);
+      color: var(--danger-text);
+      font-size: 12px;
+      line-height: 1.45;
+      text-align: left;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .auth-error svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .auth-footer {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--bg-subtle);
+      font-size: 11px;
+      color: var(--text-faint);
+    }
+
+    /* ---------- Botões ---------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 10px 16px;
+      min-height: 40px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--bg-dark);
+      color: var(--text-on-dark);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: #27272a;
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--bg-canvas);
+    }
+
+    .btn-ghost {
+      background-color: transparent;
+      color: var(--text-muted);
+      padding: 8px 12px;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    /* ---------- Cabeçalho Executivo ---------- */
+    .header {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xs);
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-dark);
+      color: var(--text-on-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      width: 100%;
+      padding-top: 10px;
+      border-top: 1px solid var(--bg-subtle);
+    }
+
+    @media (min-width: 640px) {
+      .header-actions {
+        width: auto;
+        padding-top: 0;
+        border-top: none;
+      }
+    }
+
+    .user-email-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-right: 4px;
+    }
+
+    /* ---------- Alerta de Erro de Sincronização ---------- */
+    .sync-alert {
+      background-color: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* ---------- Resumo Consolidado (KPI Card Escuro) ---------- */
+    .kpi-card {
+      background-color: var(--bg-dark);
+      color: var(--text-on-dark);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .kpi-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .kpi-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #d4d4d8;
+    }
+
+    .kpi-percent-text {
+      font-size: 12px;
+      color: #d4d4d8;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .kpi-grid {
+        gap: 16px;
+      }
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--text-on-dark-muted);
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-size: 15px;
+      font-weight: 600;
+      color: #f4f4f5;
+      letter-spacing: -0.01em;
+    }
+
+    @media (min-width: 640px) {
+      .kpi-value {
+        font-size: 20px;
+      }
+    }
+
+    .kpi-value-over {
+      color: #a1a1aa;
+      text-decoration: underline;
+      text-decoration-color: #71717a;
+      text-underline-offset: 4px;
+    }
+
+    .progress-track-dark {
+      width: 100%;
+      height: 8px;
+      background-color: var(--border-dark);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill-dark {
+      height: 100%;
+      width: 0%;
+      background-color: #e4e4e7;
+      border-radius: 999px;
+      transition: width 260ms var(--ease-out);
+    }
+
+    /* ---------- Cabeçalhos de Seção ---------- */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .section-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .section-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .section-kicker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .section-kicker {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .section-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ---------- Distribuição por Responsável ---------- */
+    .payer-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .payer-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .payer-card {
+      width: 100%;
+      text-align: left;
+      padding: 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background-color: #fafafa;
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .payer-card:hover {
+      border-color: var(--border-strong);
+      background-color: var(--bg-surface);
+    }
+
+    .payer-card.is-active {
+      background-color: var(--bg-dark);
+      border-color: var(--bg-dark);
+      color: var(--text-on-dark);
+    }
+
+    .payer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .payer-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .payer-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background-color: var(--border-hairline);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .payer-card.is-active .payer-avatar {
+      background-color: var(--border-dark);
+      color: #d4d4d8;
+    }
+
+    .payer-pct {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .payer-card.is-active .payer-pct {
+      color: #d4d4d8;
+    }
+
+    .payer-amount {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 6px 0 12px;
+    }
+
+    .payer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .payer-card.is-active .payer-footer {
+      border-top-color: var(--border-dark);
+      color: #a1a1aa;
+    }
+
+    .payer-filter-label {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .payer-card.is-active .payer-filter-label {
+      color: var(--text-on-dark);
+    }
+
+    .composition-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .composition-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .swatch-legends { background-color: #09090b; }
+    .swatch-nandaii { background-color: #52525b; }
+    .swatch-ambos { background-color: #a1a1aa; }
+
+    .composition-bar {
+      width: 100%;
+      height: 8px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .composition-seg {
+      height: 100%;
+      transition: width 260ms var(--ease-out);
+    }
+
+    /* ---------- Controles Segmentados do Gráfico ---------- */
+    .segmented {
+      display: inline-flex;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .segmented-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+
+    .segmented-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .segmented-btn.is-active {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 260px;
+      margin-top: 12px;
+    }
+
+    /* ---------- Grade de Categorias ---------- */
+    .category-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 640px) {
+      .category-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 900px) {
+      .category-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .cat-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xs);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 160ms var(--ease-out);
+    }
+
+    .cat-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .cat-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .cat-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .cat-pct {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background-color: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: var(--bg-dark);
+      border-radius: 999px;
+      transition: width 260ms var(--ease-out);
+    }
+
+    .cat-balance-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .cat-balance-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .cat-balance-val {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .cat-balance-val.is-over {
+      text-decoration: underline;
+      text-decoration-color: var(--text-faint);
+      text-underline-offset: 3px;
+    }
+
+    .cat-foot {
+      padding-top: 10px;
+      border-top: 1px solid var(--bg-subtle);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .cat-foot strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* ---------- Formulário ---------- */
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .form-grid-3 {
+        grid-template-columns: 1fr 2fr;
+      }
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .form-grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .field-input,
+    .field-select {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 13px;
+      transition: border-color 150ms var(--ease-out);
+    }
+
+    .field-input:focus,
+    .field-select:focus {
+      outline: none;
+      border-color: var(--bg-dark);
+      box-shadow: 0 0 0 1px var(--bg-dark);
+    }
+
+    .currency-wrap {
+      position: relative;
+    }
+
+    .currency-prefix {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      color: var(--text-faint);
+      pointer-events: none;
+    }
+
+    .field-input.has-prefix {
+      padding-left: 36px;
+    }
+
+    /* ---------- Histórico / Livro-Razão ---------- */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .filter-bar {
+        width: auto;
+      }
+    }
+
+    .filter-input,
+    .filter-select {
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-canvas);
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    .filter-input {
+      flex: 1 1 160px;
+    }
+
+    @media (min-width: 640px) {
+      .filter-input {
+        width: 190px;
+        flex: none;
+      }
+    }
+
+    .filter-input:focus,
+    .filter-select:focus {
+      outline: none;
+      border-color: var(--bg-dark);
+      background-color: var(--bg-surface);
+    }
+
+    .ledger-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ledger-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 8px;
+      border-bottom: 1px solid var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      transition: background-color 140ms var(--ease-out);
+    }
+
+    .ledger-item:last-child {
+      border-bottom: none;
+    }
+
+    .ledger-item:hover {
+      background-color: var(--bg-canvas);
+    }
+
+    .ledger-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .ledger-desc {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ledger-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .ledger-cat {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-secondary);
+    }
+
+    .meta-sep {
+      color: var(--border-strong);
+    }
+
+    .ledger-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .ledger-amount {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .btn-icon-delete {
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-faint);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+
+    .btn-icon-delete:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .ledger-empty {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--text-faint);
+      font-size: 13px;
+    }
+
+    /* ---------- Modal de Metas ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background-color: rgba(9, 9, 11, 0.5);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xl);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--bg-subtle);
+    }
+
+    .modal-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .modal-inputs-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .modal-inputs-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--bg-subtle);
+    }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 60;
+      max-width: 340px;
+      background-color: var(--bg-dark);
+      color: var(--text-on-dark);
+      border: 1px solid var(--border-dark);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: var(--shadow-xl);
+    }
+
+    .toast.is-warning {
+      background-color: #27272a;
+      border-color: #52525b;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
-<body class="bg-zinc-50 text-zinc-900 min-h-screen p-3 sm:p-6 antialiased font-sans">
-  <div class="max-w-4xl mx-auto space-y-5 sm:space-y-6">
+<body>
+  <div class="container">
 
-    <!-- Tela de Autenticação Corporativa (Bloqueio por Senha) -->
-    <div id="tela-bloqueio" class="w-full max-w-sm bg-white p-7 sm:p-8 rounded-xl shadow-xs border border-zinc-200 text-center mx-auto mt-12 transition-all">
-      <div class="w-12 h-12 bg-zinc-900 text-white rounded-lg flex items-center justify-center mx-auto mb-4 shadow-xs">
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
-          <path d="m9 12 2 2 4-4"/>
-        </svg>
-      </div>
-
-      <h2 class="text-lg font-semibold tracking-tight text-zinc-900 mb-1">
-        Autenticação de Segurança
-      </h2>
-      <p class="text-xs text-zinc-500 mb-6 leading-relaxed">
-        Informe a credencial corporativa para liberar o acesso ao controle financeiro.
-      </p>
-
-      <div class="space-y-4">
-        <div>
-          <input 
-            type="password" 
-            id="campo-senha" 
-            placeholder="••••" 
-            autocomplete="current-password"
-            onkeydown="if(event.key === 'Enter') validarSenha()"
-            class="w-full px-4 py-2.5 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-center tracking-[0.3em] text-lg font-mono placeholder:tracking-normal placeholder:font-sans placeholder:text-zinc-400 bg-white transition"
-          >
-          <p id="msg-erro" class="text-xs text-zinc-800 font-medium mt-2 hidden flex items-center justify-center gap-1.5">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-700">
-              <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
-            </svg>
-            <span>Credencial incorreta. Verifique os dados e tente novamente.</span>
-          </p>
+    <!-- Tela de Acesso Restrito ao Casal (Google Auth) -->
+    <main id="tela-login" class="auth-wrapper">
+      <div class="auth-card">
+        <div class="auth-icon" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
         </div>
 
-        <button 
-          type="button" 
-          onclick="validarSenha()"
-          class="w-full bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white font-medium py-2.5 rounded-lg text-xs tracking-wide transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-          </svg>
-          <span>Acessar Painel</span>
-        </button>
-      </div>
+        <h1 class="auth-title">Gestão Orçamentária</h1>
+        <p class="auth-subtitle">
+          Acesso restrito aos e-mails autorizados do casal para leitura e lançamento compartilhado de despesas.
+        </p>
 
-      <div class="mt-6 pt-4 border-t border-zinc-100 flex items-center justify-center text-[11px] text-zinc-400">
-        <span>Sistema Orçamentário • Sessão Criptografada</span>
+        <div id="auth-loading" class="auth-status">Verificando sessão...</div>
+
+        <div id="auth-actions" class="hidden">
+          <button type="button" id="btn-entrar-google" class="btn btn-primary btn-full">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span>Entrar com Google</span>
+          </button>
+        </div>
+
+        <div id="msg-erro-login" class="auth-error hidden" role="alert">
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+          </svg>
+          <span id="texto-erro-login"></span>
+        </div>
+
+        <div class="auth-footer">
+          Conta Compartilhada · Sincronização protegida pelo Firebase
+        </div>
       </div>
-    </div>
+    </main>
 
     <!-- Painel Principal Executivo -->
-    <div id="painel-gastos" class="hidden space-y-5 sm:space-y-6">
+    <div id="painel-gastos" class="stack hidden">
 
-      <!-- Topo: Cabeçalho Executivo -->
-      <header class="bg-white px-5 py-4 rounded-xl shadow-xs border border-zinc-200 flex flex-wrap justify-between items-center gap-4">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
+      <!-- Cabeçalho Executivo -->
+      <header class="header">
+        <div class="brand-group">
+          <div class="brand-mark" aria-hidden="true">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
               <rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>
             </svg>
           </div>
           <div>
-            <h1 class="text-base sm:text-lg font-semibold tracking-tight text-zinc-900 leading-tight">
-              Gestão Orçamentária
-            </h1>
-            <p class="text-xs text-zinc-500">Acompanhamento e controle financeiro mensal</p>
+            <h1 class="brand-title">Gestão Orçamentária</h1>
+            <p class="brand-subtitle">Controle financeiro mensal compartilhado</p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100">
-          <span id="usuario-logado-email" class="hidden text-[11px] font-mono text-zinc-500 truncate max-w-[150px]"></span>
-          <button 
-            id="btn-metas" 
-            onclick="alternarMetas()" 
-            class="text-xs bg-white hover:bg-zinc-50 text-zinc-800 font-medium px-3 py-2 rounded-lg border border-zinc-300 transition flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap shrink-0"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-600">
+        <div class="header-actions">
+          <span id="usuario-logado-email" class="user-email-label mono"></span>
+          <button type="button" id="btn-metas" class="btn btn-secondary">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>
             </svg>
             <span>Ajustar Metas</span>
           </button>
-          <button 
-            id="btn-sair-google"
-            onclick="sairDoGoogle()" 
-            class="hidden text-xs text-zinc-500 hover:text-zinc-900 px-2.5 py-2 rounded-lg transition cursor-pointer hover:bg-zinc-100 whitespace-nowrap shrink-0"
-            title="Desconectar conta Google"
-          >
-            Sair
-          </button>
-          <button 
-            onclick="bloquearPainel()" 
-            class="text-xs text-zinc-500 hover:text-zinc-900 px-2.5 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer hover:bg-zinc-100 whitespace-nowrap shrink-0"
-            title="Encerrar sessão protegida"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          <button type="button" id="btn-sair" class="btn btn-ghost" title="Encerrar sessão">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
             </svg>
-            <span>Bloquear</span>
+            <span>Sair</span>
           </button>
         </div>
       </header>
 
-      <!-- Barra de Autenticação Firebase (exibida quando desconectado do Google) -->
-      <div id="banner-auth-google" class="bg-white px-5 py-3.5 rounded-xl border border-zinc-200 flex flex-wrap items-center justify-between gap-3">
-        <div class="text-xs text-zinc-600">
-          <strong class="text-zinc-900 font-semibold">Sincronização na nuvem:</strong>
-          <span>Conecte sua conta Google para salvar e sincronizar lançamentos e metas no Firestore.</span>
-        </div>
-        <button
-          id="btn-entrar-google"
-          type="button"
-          onclick="entrarComGoogle()"
-          class="bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium px-3.5 py-2 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
-        >
-          Entrar com Google
-        </button>
+      <!-- Alerta de Erro do Firestore (exibido apenas se houver falha real) -->
+      <div id="alerta-firestore" class="sync-alert hidden" role="alert">
+        <span id="alerta-firestore-texto"></span>
+        <button type="button" id="btn-fechar-alerta" class="btn btn-ghost" style="min-height:28px;padding:4px 8px;color:inherit;">Fechar</button>
       </div>
 
-      <!-- Resumo Consolidado do Período (KPI Card Escuro) -->
-      <section class="bg-zinc-900 text-white p-5 rounded-xl shadow-xs space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
-          <div class="flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-400">
+      <!-- Resumo Consolidado do Período -->
+      <section class="kpi-card" aria-label="Resumo Consolidado do Período">
+        <div class="kpi-header">
+          <div class="kpi-title-group">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
             </svg>
-            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-300">
-              Resumo Consolidado do Período
-            </span>
+            <span>Resumo Consolidado do Período</span>
           </div>
-          <span id="porcentagem-geral-badge" class="text-xs font-mono tabular-nums px-2.5 py-0.5 rounded border border-zinc-700 bg-zinc-800/80 text-zinc-200">
-            0% do limite
-          </span>
+          <span id="porcentagem-geral-badge" class="kpi-percent-text mono">0% do limite</span>
         </div>
 
-        <div class="grid grid-cols-3 gap-2 sm:gap-4">
+        <div class="kpi-grid">
           <div>
-            <p class="text-[11px] text-zinc-400 mb-0.5">Meta Estipulada</p>
-            <p id="kpi-meta-total" class="text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-100">
-              R$ 0,00
-            </p>
+            <p class="kpi-label">Meta Estipulada</p>
+            <p id="kpi-meta-total" class="kpi-value mono">R$ 0,00</p>
           </div>
           <div>
-            <p class="text-[11px] text-zinc-400 mb-0.5">Total Realizado</p>
-            <p id="kpi-gasto-total" class="text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-100">
-              R$ 0,00
-            </p>
+            <p class="kpi-label">Total Realizado</p>
+            <p id="kpi-gasto-total" class="kpi-value mono">R$ 0,00</p>
           </div>
           <div>
-            <p class="text-[11px] text-zinc-400 mb-0.5">Saldo Disponível</p>
-            <p id="kpi-saldo-restante" class="text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-100">
-              R$ 0,00
-            </p>
+            <p class="kpi-label">Saldo Disponível</p>
+            <p id="kpi-saldo-restante" class="kpi-value mono">R$ 0,00</p>
           </div>
         </div>
 
-        <div class="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
-          <div id="kpi-barra-progresso" class="h-2 rounded-full bg-zinc-200 transition-all duration-300" style="width: 0%"></div>
+        <div class="progress-track-dark">
+          <div id="kpi-barra-progresso" class="progress-fill-dark"></div>
         </div>
       </section>
 
-      <!-- Resumo por Responsável (Legends, Nandaii, Ambos) -->
-      <section class="bg-white p-5 rounded-xl shadow-xs border border-zinc-200 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
-          <div class="flex items-center gap-2">
-            <div class="w-7 h-7 rounded-md bg-zinc-100 text-zinc-800 flex items-center justify-center shrink-0">
+      <!-- Distribuição por Responsável -->
+      <section class="card">
+        <div class="section-head section-divider">
+          <div class="section-title-wrap">
+            <div class="section-icon" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
               </svg>
             </div>
             <div>
-              <h2 class="text-sm font-semibold text-zinc-900">
-                Distribuição por Responsável
-              </h2>
-              <p class="text-[11px] text-zinc-500">
-                Aporte individual e despesas compartilhadas
-              </p>
+              <h2 class="section-title">Distribuição por Responsável</h2>
+              <p class="section-subtitle">Aporte individual e despesas compartilhadas</p>
             </div>
           </div>
 
-          <div class="text-xs text-zinc-500 flex items-center gap-2">
-            <span>Total Processado:</span>
-            <span id="responsavel-total-geral" class="font-mono tabular-nums font-semibold text-zinc-900 bg-zinc-100 px-2 py-0.5 rounded border border-zinc-200">
-              R$ 0,00
-            </span>
+          <div class="section-meta">
+            Total Processado: <strong id="responsavel-total-geral" class="mono" style="color:var(--text-primary);">R$ 0,00</strong>
           </div>
         </div>
 
-        <!-- Cards dos 3 Responsáveis -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <!-- Legends -->
-          <div id="card-autor-legends" onclick="alternarFiltroAutor('Legends')" class="p-4 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white transition cursor-pointer flex flex-col justify-between">
+        <div class="payer-grid">
+          <button type="button" id="card-autor-legends" class="payer-card" data-autor="Legends">
             <div>
-              <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-6 h-6 rounded bg-zinc-200 text-zinc-700 flex items-center justify-center text-xs">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  </div>
-                  <span class="font-semibold text-xs tracking-tight">Legends</span>
-                </div>
-                <span id="pct-legends" class="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700">0%</span>
+              <div class="payer-top">
+                <span class="payer-name-wrap">
+                  <span class="payer-avatar" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </span>
+                  <span>Legends</span>
+                </span>
+                <span id="pct-legends" class="payer-pct mono">0%</span>
               </div>
-              <p id="total-legends" class="text-xl font-mono tabular-nums font-semibold tracking-tight my-1.5">R$ 0,00</p>
+              <p id="total-legends" class="payer-amount mono">R$ 0,00</p>
             </div>
-            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-zinc-200 text-zinc-500">
-              <span id="qtd-legends">0 lançamentos</span>
-              <span id="label-filtro-legends" class="font-medium text-zinc-800">Filtrar</span>
+            <div class="payer-footer">
+              <span id="qtd-legends">0 registros</span>
+              <span id="label-filtro-legends" class="payer-filter-label">Filtrar</span>
             </div>
-          </div>
+          </button>
 
-          <!-- Nandaii -->
-          <div id="card-autor-nandaii" onclick="alternarFiltroAutor('Nandaii')" class="p-4 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white transition cursor-pointer flex flex-col justify-between">
+          <button type="button" id="card-autor-nandaii" class="payer-card" data-autor="Nandaii">
             <div>
-              <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-6 h-6 rounded bg-zinc-200 text-zinc-700 flex items-center justify-center text-xs">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  </div>
-                  <span class="font-semibold text-xs tracking-tight">Nandaii</span>
-                </div>
-                <span id="pct-nandaii" class="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700">0%</span>
+              <div class="payer-top">
+                <span class="payer-name-wrap">
+                  <span class="payer-avatar" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </span>
+                  <span>Nandaii</span>
+                </span>
+                <span id="pct-nandaii" class="payer-pct mono">0%</span>
               </div>
-              <p id="total-nandaii" class="text-xl font-mono tabular-nums font-semibold tracking-tight my-1.5">R$ 0,00</p>
+              <p id="total-nandaii" class="payer-amount mono">R$ 0,00</p>
             </div>
-            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-zinc-200 text-zinc-500">
-              <span id="qtd-nandaii">0 lançamentos</span>
-              <span id="label-filtro-nandaii" class="font-medium text-zinc-800">Filtrar</span>
+            <div class="payer-footer">
+              <span id="qtd-nandaii">0 registros</span>
+              <span id="label-filtro-nandaii" class="payer-filter-label">Filtrar</span>
             </div>
-          </div>
+          </button>
 
-          <!-- Ambos -->
-          <div id="card-autor-ambos" onclick="alternarFiltroAutor('Ambos')" class="p-4 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white transition cursor-pointer flex flex-col justify-between">
+          <button type="button" id="card-autor-ambos" class="payer-card" data-autor="Ambos">
             <div>
-              <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-6 h-6 rounded bg-zinc-200 text-zinc-700 flex items-center justify-center text-xs">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                  </div>
-                  <span class="font-semibold text-xs tracking-tight">Ambos</span>
-                </div>
-                <span id="pct-ambos" class="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700">0%</span>
+              <div class="payer-top">
+                <span class="payer-name-wrap">
+                  <span class="payer-avatar" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  </span>
+                  <span>Ambos</span>
+                </span>
+                <span id="pct-ambos" class="payer-pct mono">0%</span>
               </div>
-              <p id="total-ambos" class="text-xl font-mono tabular-nums font-semibold tracking-tight my-1.5">R$ 0,00</p>
+              <p id="total-ambos" class="payer-amount mono">R$ 0,00</p>
             </div>
-            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-zinc-200 text-zinc-500">
-              <span id="qtd-ambos">0 lançamentos</span>
-              <span id="label-filtro-ambos" class="font-medium text-zinc-800">Filtrar</span>
+            <div class="payer-footer">
+              <span id="qtd-ambos">0 registros</span>
+              <span id="label-filtro-ambos" class="payer-filter-label">Filtrar</span>
             </div>
-          </div>
+          </button>
         </div>
 
-        <!-- Barra de Divisão Monocromática -->
-        <div class="pt-2">
-          <div class="flex flex-wrap justify-between items-center text-[11px] text-zinc-500 mb-1.5 gap-2">
-            <span>Composição proporcional do orçamento executado:</span>
-            <div class="flex items-center gap-4 text-zinc-700 font-mono text-[11px]">
-              <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-zinc-950 inline-block"></span>
+        <div>
+          <div class="composition-header">
+            <span>Composição proporcional do orçamento executado</span>
+            <div class="composition-legend mono">
+              <span class="legend-item">
+                <span class="legend-swatch swatch-legends"></span>
                 Legends: <span id="legenda-pct-legends">0%</span>
               </span>
-              <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-zinc-600 inline-block"></span>
+              <span class="legend-item">
+                <span class="legend-swatch swatch-nandaii"></span>
                 Nandaii: <span id="legenda-pct-nandaii">0%</span>
               </span>
-              <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-zinc-400 inline-block"></span>
+              <span class="legend-item">
+                <span class="legend-swatch swatch-ambos"></span>
                 Ambos: <span id="legenda-pct-ambos">0%</span>
               </span>
             </div>
           </div>
 
-          <div class="w-full bg-zinc-100 rounded-full h-2 overflow-hidden flex border border-zinc-200/60">
-            <div id="barra-prop-legends" class="bg-zinc-950 h-full transition-all duration-300" style="width: 0%"></div>
-            <div id="barra-prop-nandaii" class="bg-zinc-600 h-full transition-all duration-300" style="width: 0%"></div>
-            <div id="barra-prop-ambos" class="bg-zinc-400 h-full transition-all duration-300" style="width: 0%"></div>
+          <div class="composition-bar">
+            <div id="barra-prop-legends" class="composition-seg swatch-legends" style="width:0%"></div>
+            <div id="barra-prop-nandaii" class="composition-seg swatch-nandaii" style="width:0%"></div>
+            <div id="barra-prop-ambos" class="composition-seg swatch-ambos" style="width:0%"></div>
           </div>
         </div>
       </section>
 
-      <!-- Gráfico de Barras por Categoria (Chart.js Monocromático) -->
-      <section class="bg-white p-5 rounded-xl shadow-xs border border-zinc-200 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <div class="w-7 h-7 rounded-md bg-zinc-100 text-zinc-900 flex items-center justify-center shrink-0">
+      <!-- Gráfico Comparativo (Chart.js) -->
+      <section class="card">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <div class="section-icon" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/>
               </svg>
             </div>
             <div>
-              <h2 class="text-sm font-semibold text-zinc-900">
-                Comparativo Setorial de Despesas
-              </h2>
-              <p class="text-[11px] text-zinc-500">
-                Relação entre limite orçado e execução real por categoria
-              </p>
+              <h2 class="section-title">Comparativo Setorial de Despesas</h2>
+              <p class="section-subtitle">Relação entre limite orçado e execução real por categoria</p>
             </div>
           </div>
 
-          <div class="inline-flex bg-zinc-100 p-0.5 rounded-lg border border-zinc-200 text-xs">
-            <button 
-              id="btn-modo-comparativo"
-              type="button" 
-              onclick="definirModoGrafico('comparativo')"
-              class="px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs bg-white text-zinc-900 shadow-xs"
-            >
+          <div class="segmented" role="tablist" aria-label="Modo de visualização do gráfico">
+            <button type="button" id="btn-modo-comparativo" class="segmented-btn is-active" data-modo="comparativo">
               Gasto vs Meta
             </button>
-            <button 
-              id="btn-modo-apenas-gastos"
-              type="button" 
-              onclick="definirModoGrafico('apenas_gastos')"
-              class="px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs text-zinc-600 hover:text-zinc-900"
-            >
+            <button type="button" id="btn-modo-apenas-gastos" class="segmented-btn" data-modo="apenas_gastos">
               Apenas Gastos
             </button>
           </div>
         </div>
 
-        <div class="h-64 w-full relative pt-2">
+        <div class="chart-box">
           <canvas id="canvas-grafico-barras"></canvas>
         </div>
       </section>
 
       <!-- Grade de Categorias -->
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Execução por Categoria
-          </h2>
-          <span class="text-[11px] text-zinc-400 font-mono">6 categorias ativas</span>
+      <section aria-label="Execução por Categoria">
+        <div class="section-kicker-row">
+          <h2 class="section-kicker">Execução por Categoria</h2>
+          <span class="section-meta mono">6 categorias ativas</span>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5" id="cards-categorias"></div>
-      </div>
+        <div class="category-grid" id="cards-categorias"></div>
+      </section>
 
-      <!-- Formulário de Novo Gasto -->
-      <form id="form-gasto" onsubmit="adicionarDespesa(event)" class="bg-white p-5 rounded-xl shadow-xs border border-zinc-200 space-y-4">
-        <div class="flex items-center justify-between border-b border-zinc-100 pb-2.5">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-800">
+      <!-- Formulário de Novo Lançamento -->
+      <form id="form-gasto" class="card">
+        <div class="section-head section-divider">
+          <h2 class="section-title" style="display:flex;align-items:center;gap:6px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12h14"/><path d="M12 5v14"/>
             </svg>
             <span>Novo Lançamento Orçamentário</span>
           </h2>
-          <span class="text-[11px] text-zinc-400">Sincronização em tempo real</span>
+          <span class="section-meta">Sincronização compartilhada em tempo real</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-1">
-            <label class="block text-xs font-medium text-zinc-700 mb-1">Categoria</label>
-            <select id="categoria" class="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-sm bg-white">
+        <div class="form-grid-3">
+          <div>
+            <label for="categoria" class="field-label">Categoria</label>
+            <select id="categoria" class="field-select">
               <option value="Gasolina">Gasolina</option>
               <option value="Transporte">Transporte</option>
               <option value="Alimentação">Alimentação</option>
@@ -381,26 +1425,24 @@
             </select>
           </div>
 
-          <div class="sm:col-span-2">
-            <label class="block text-xs font-medium text-zinc-700 mb-1">Descrição do Débito</label>
-            <input type="text" id="desc" maxlength="160" placeholder="Identificação da despesa ou fornecedor..." required
-              class="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-sm">
+          <div>
+            <label for="desc" class="field-label">Descrição do Débito</label>
+            <input type="text" id="desc" maxlength="160" placeholder="Identificação da despesa ou fornecedor..." required class="field-input">
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="form-grid-2">
           <div>
-            <label class="block text-xs font-medium text-zinc-700 mb-1">Valor (R$)</label>
-            <div class="relative">
-              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-xs font-mono font-medium">R$</span>
-              <input type="number" step="0.01" min="0.01" max="1000000" id="valor" placeholder="0,00" required
-                class="w-full pl-9 pr-3 py-2 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-sm font-mono">
+            <label for="valor" class="field-label">Valor (R$)</label>
+            <div class="currency-wrap">
+              <span class="currency-prefix mono">R$</span>
+              <input type="number" step="0.01" min="0.01" max="1000000" id="valor" placeholder="0,00" required class="field-input has-prefix mono">
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-zinc-700 mb-1">Responsável pelo Lançamento</label>
-            <select id="autor" class="w-full px-3 py-2 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-sm bg-white">
+            <label for="autor" class="field-label">Responsável pelo Lançamento</label>
+            <select id="autor" class="field-select">
               <option value="Legends">Legends</option>
               <option value="Nandaii">Nandaii</option>
               <option value="Ambos">Ambos</option>
@@ -408,44 +1450,33 @@
           </div>
         </div>
 
-        <button type="submit" id="btn-submit-gasto" class="w-full bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white font-medium py-2.5 rounded-lg transition text-xs tracking-wide cursor-pointer shadow-xs flex items-center justify-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="submit" id="btn-submit-gasto" class="btn btn-primary btn-full">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14"/><path d="M12 5v14"/>
           </svg>
           <span>Registrar Lançamento</span>
         </button>
       </form>
 
-      <!-- Histórico / Livro-Razão -->
-      <section class="bg-white p-5 rounded-xl shadow-xs border border-zinc-200">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-zinc-100 pb-3">
+      <!-- Histórico de Lançamentos -->
+      <section class="card">
+        <div class="section-head section-divider">
           <div>
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-              Histórico de Lançamentos
-            </h2>
-            <p id="total-registros-texto" class="text-[11px] text-zinc-400 font-mono">0 registros listados</p>
+            <h2 class="section-title">Histórico de Lançamentos</h2>
+            <p id="total-registros-texto" class="section-meta mono">0 registros listados</p>
           </div>
 
-          <!-- Filtros -->
-          <div class="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
-            <div class="relative flex-1 sm:w-48">
-              <input 
-                type="text" 
-                id="campo-busca"
-                placeholder="Buscar lançamento..."
-                oninput="filtrarEAtualizarLista()"
-                class="w-full px-3 py-1.5 border border-zinc-300 rounded-md text-xs focus:ring-1 focus:ring-zinc-900 focus:outline-none bg-zinc-50 focus:bg-white"
-              >
-            </div>
+          <div class="filter-bar">
+            <input type="text" id="campo-busca" placeholder="Buscar lançamento..." class="filter-input">
 
-            <select id="filtro-autor-select" onchange="filtrarEAtualizarLista()" class="px-2.5 py-1.5 border border-zinc-300 rounded-md text-xs bg-zinc-50 focus:outline-none">
-              <option value="Todos">Todos os autores</option>
+            <select id="filtro-autor-select" class="filter-select" aria-label="Filtrar por responsável">
+              <option value="Todos">Todos os responsáveis</option>
               <option value="Legends">Legends</option>
               <option value="Nandaii">Nandaii</option>
               <option value="Ambos">Ambos</option>
             </select>
 
-            <select id="filtro-categoria-select" onchange="filtrarEAtualizarLista()" class="px-2.5 py-1.5 border border-zinc-300 rounded-md text-xs bg-zinc-50 focus:outline-none">
+            <select id="filtro-categoria-select" class="filter-select" aria-label="Filtrar por categoria">
               <option value="Todas">Todas categorias</option>
               <option value="Gasolina">Gasolina</option>
               <option value="Transporte">Transporte</option>
@@ -457,174 +1488,66 @@
           </div>
         </div>
 
-        <ul id="lista-gastos" class="divide-y divide-zinc-100 text-sm">
-          <li class="py-8 text-zinc-400 text-center text-xs">A sincronizar lançamentos...</li>
+        <ul id="lista-gastos" class="ledger-list">
+          <li class="ledger-empty">Sincronizando lançamentos...</li>
         </ul>
       </section>
-
     </div>
   </div>
 
-  <!-- Modal de Metas (Overlay Centralizado) -->
-  <div 
-    id="modal-metas" 
-    onclick="if(event.target === this) fecharMetas()" 
-    class="hidden fixed inset-0 z-50 bg-zinc-950/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="titulo-modal-metas"
-  >
-    <form 
-      id="form-metas" 
-      onsubmit="guardarMetas(event)" 
-      class="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-xl border border-zinc-200 shadow-xl space-y-4"
-    >
-      <div class="flex justify-between items-center border-b border-zinc-100 pb-3">
-        <div class="flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-700">
+  <!-- Modal de Metas -->
+  <div id="modal-metas" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-metas">
+    <form id="form-metas" class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>
           </svg>
-          <h3 id="titulo-modal-metas" class="font-semibold text-sm text-zinc-900">
-            Definir Teto Orçamentário por Categoria (R$)
-          </h3>
+          <h3 id="titulo-modal-metas">Definir Teto Orçamentário por Categoria (R$)</h3>
         </div>
-        <button type="button" onclick="fecharMetas()" class="text-zinc-400 hover:text-zinc-700 p-1.5 rounded-md hover:bg-zinc-100 transition cursor-pointer" title="Fechar">
+        <button type="button" id="btn-fechar-modal" class="btn-icon-delete" title="Fechar" aria-label="Fechar modal">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
           </svg>
         </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs" id="inputs-metas"></div>
+      <div class="modal-inputs-grid" id="inputs-metas"></div>
 
-      <div class="flex justify-end gap-2 pt-3 border-t border-zinc-100">
-        <button type="button" onclick="fecharMetas()" class="text-xs px-4 py-2 rounded-lg font-medium text-zinc-600 hover:bg-zinc-100 transition cursor-pointer">
-          Cancelar
-        </button>
-        <button type="submit" id="btn-salvar-metas" class="bg-zinc-900 text-white text-xs px-4 py-2 rounded-lg font-medium hover:bg-zinc-800 transition cursor-pointer shadow-sm">
-          Salvar Metas
-        </button>
+      <div class="modal-actions">
+        <button type="button" id="btn-cancelar-metas" class="btn btn-ghost">Cancelar</button>
+        <button type="submit" id="btn-salvar-metas" class="btn btn-primary">Salvar Metas</button>
       </div>
     </form>
   </div>
 
   <!-- Toast de Feedback -->
-  <div id="toast-notificacao" class="hidden fixed bottom-5 right-5 z-50 max-w-xs bg-zinc-900 text-white text-xs font-medium px-4 py-3 rounded-lg shadow-lg border border-zinc-800 transition-all"></div>
+  <div id="toast-notificacao" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <!-- Script Global & Lógica da Aplicação -->
-  <script>
-    const SENHA_SECRETA = "2211";
-    let modoGraficoAtual = "comparativo";
-    let filtroAutorAtivo = "Todos";
-
-    // Ícones vetoriais inline em SVG para cada categoria
-    const ICONES_CATEGORIA_SVG = {
-      "Gasolina": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>',
-      "Transporte": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4C2.9 6 1.9 6.8 1.6 7.8L.2 12.8c-.1.4-.2.8-.2 1.2 0 .4.1.8.2 1.2.3 1.1.8 2.8.8 2.8h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>',
-      "Alimentação": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>',
-      "Lanche": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h12Z"/><path d="M6 2v2"/></svg>',
-      "Entretenimento": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><rect width="20" height="20" x="2" y="2" rx="2.18" ry="2.18"/><line x1="7" x2="7" y1="2" y2="22"/><line x1="17" x2="17" y1="2" y2="22"/><line x1="2" x2="22" y1="12" y2="12"/><line x1="2" x2="7" y1="7" y2="7"/><line x1="2" x2="7" y1="17" y2="17"/><line x1="17" x2="22" y1="17" y2="17"/><line x1="17" x2="22" y1="7" y2="7"/></svg>',
-      "Contas": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-zinc-500 inline-block mr-1"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>'
-    };
-
-    function validarSenha() {
-      const campo = document.getElementById("campo-senha");
-      const msgErro = document.getElementById("msg-erro");
-      if (campo.value.trim() === SENHA_SECRETA) {
-        localStorage.setItem("acesso_autorizado", "true");
-        msgErro.classList.add("hidden");
-        document.getElementById("tela-bloqueio").classList.add("hidden");
-        document.getElementById("painel-gastos").classList.remove("hidden");
-        if (window.conectarFirebase) window.conectarFirebase();
-      } else {
-        msgErro.classList.remove("hidden");
-      }
-    }
-
-    function bloquearPainel() {
-      localStorage.removeItem("acesso_autorizado");
-      fecharMetas();
-      document.getElementById("painel-gastos").classList.add("hidden");
-      document.getElementById("tela-bloqueio").classList.remove("hidden");
-      document.getElementById("campo-senha").value = "";
-    }
-
-    function fecharMetas() {
-      const modal = document.getElementById("modal-metas");
-      if (modal) modal.classList.add("hidden");
-    }
-
-    function alternarMetas() {
-      const modal = document.getElementById("modal-metas");
-      if (!modal) return;
-      const estavaFechado = modal.classList.contains("hidden");
-      if (estavaFechado) {
-        if (window.renderizarCamposMetas) window.renderizarCamposMetas();
-        modal.classList.remove("hidden");
-        const primeiroInput = modal.querySelector("input");
-        if (primeiroInput) primeiroInput.focus();
-      } else {
-        modal.classList.add("hidden");
-      }
-    }
-
-    let toastTimer = null;
-    function mostrarToast(mensagem, isAviso = false) {
-      const toast = document.getElementById("toast-notificacao");
-      if (!toast) return;
-      toast.textContent = mensagem;
-      toast.className = isAviso
-        ? "fixed bottom-5 right-5 z-50 max-w-xs bg-zinc-800 text-zinc-100 text-xs font-medium px-4 py-3 rounded-lg shadow-lg border border-zinc-600 transition-all"
-        : "fixed bottom-5 right-5 z-50 max-w-xs bg-zinc-900 text-white text-xs font-medium px-4 py-3 rounded-lg shadow-lg border border-zinc-800 transition-all";
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        toast.classList.add("hidden");
-      }, 3200);
-    }
-
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") fecharMetas();
-    });
-
-    function definirModoGrafico(modo) {
-      modoGraficoAtual = modo;
-      const btnComp = document.getElementById("btn-modo-comparativo");
-      const btnGastos = document.getElementById("btn-modo-apenas-gastos");
-      if (modo === "comparativo") {
-        btnComp.className = "px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs bg-white text-zinc-900 shadow-xs";
-        btnGastos.className = "px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs text-zinc-600 hover:text-zinc-900";
-      } else {
-        btnGastos.className = "px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs bg-white text-zinc-900 shadow-xs";
-        btnComp.className = "px-2.5 py-1 rounded-md font-medium transition cursor-pointer text-xs text-zinc-600 hover:text-zinc-900";
-      }
-      if (window.atualizarGrafico) window.atualizarGrafico();
-    }
-
-    function alternarFiltroAutor(autor) {
-      const select = document.getElementById("filtro-autor-select");
-      if (filtroAutorAtivo === autor) {
-        filtroAutorAtivo = "Todos";
-      } else {
-        filtroAutorAtivo = autor;
-      }
-      select.value = filtroAutorAtivo;
-      if (window.filtrarEAtualizarLista) window.filtrarEAtualizarLista();
-    }
-
-    if (localStorage.getItem("acesso_autorizado") === "true") {
-      document.getElementById("tela-bloqueio").classList.add("hidden");
-      document.getElementById("painel-gastos").classList.remove("hidden");
-    }
-  </script>
-
-  <!-- Módulo Firebase Firestore & Renderização Completa -->
+  <!-- Aplicação Vanilla JS + Firebase CDN (Zero Build) -->
   <script type="module">
     // Import the functions you need from the SDKs you need
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
-      from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-    import { getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, getDocFromServer, serverTimestamp } 
-      from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      onSnapshot,
+      query,
+      where,
+      deleteDoc,
+      doc,
+      setDoc,
+      getDocFromServer,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     // Your web app's Firebase configuration
     const firebaseConfig = {
@@ -633,20 +1556,40 @@
       projectId: "gestao-financeira-124f7",
       storageBucket: "gestao-financeira-124f7.firebasestorage.app",
       messagingSenderId: "77560492972",
-      appId: "1:77560492972:web:6002489e43a8e39dbb0009"
+      appId: "1:77560492972:web:403656fb57c076d4bb0009"
     };
+
+    // ID do banco Firestore provisionado neste projeto.
+    // Se criar um banco padrão "(default)" no futuro, basta usar getFirestore(app).
     const FIRESTORE_DATABASE_ID = "ai-studio-gestofinanceira-2f38e5d7-d87d-41a7-a328-6ab47ddc08f2";
+
+    // E-mails autorizados do casal (sempre em minúsculas).
+    // Para adicionar o e-mail do seu parceiro, inclua-o abaixo e também em authorizedCoupleEmails() nas Regras do Firestore.
+    const EMAILS_AUTORIZADOS = [
+      "cassianovazquez@gmail.com"
+    ];
 
     // Initialize Firebase
     const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app, FIRESTORE_DATABASE_ID);
+    const db = FIRESTORE_DATABASE_ID ? getFirestore(app, FIRESTORE_DATABASE_ID) : getFirestore(app);
     const auth = getAuth(app);
     const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: "select_account" });
+
     const transacoesCol = collection(db, "gastos");
-    const METAS_BACKUP_KEY = `metas_backup_${firebaseConfig.projectId}`;
-    const GASTOS_BACKUP_KEY = `gastos_backup_${firebaseConfig.projectId}`;
+    const metasDocRef = doc(db, "configuracoes", "casal_metas");
+
     const CATEGORIAS_VALIDAS = ["Gasolina", "Transporte", "Alimentação", "Lanche", "Entretenimento", "Contas"];
     const AUTORES_VALIDOS = ["Legends", "Nandaii", "Ambos"];
+
+    const ICONES_CATEGORIA_SVG = {
+      "Gasolina": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#71717a;"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>',
+      "Transporte": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#71717a;"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4C2.9 6 1.9 6.8 1.6 7.8L.2 12.8c-.1.4-.2.8-.2 1.2 0 .4.1.8.2 1.2.3 1.1.8 2.8.8 2.8h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>',
+      "Alimentação": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#71717a;"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>',
+      "Lanche": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#71717a;"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h12Z"/><path d="M6 2v2"/></svg>',
+      "Entretenimento": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#71717a;"><rect width="20" height="20" x="2" y="2" rx="2.18" ry="2.18"/><line x1="7" x2="7" y1="2" y2="22"/><line x1="17" x2="17" y1="2" y2="22"/><line x1="2" x2="22" y1="12" y2="12"/><line x1="2" x2="7" y1="7" y2="7"/><line x1="2" x2="7" y1="17" y2="17"/><line x1="17" x2="22" y1="17" y2="17"/><line x1="17" x2="22" y1="7" y2="7"/></svg>',
+      "Contas": '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#71717a;"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>'
+    };
 
     const OperationType = {
       CREATE: "create",
@@ -657,6 +1600,88 @@
       WRITE: "write"
     };
 
+    // Estado da aplicação
+    let metas = {
+      "Gasolina": 400,
+      "Transporte": 150,
+      "Alimentação": 1200,
+      "Lanche": 200,
+      "Entretenimento": 300,
+      "Contas": 300
+    };
+    let gastosAtuais = [];
+    let modoGraficoAtual = "comparativo";
+    let filtroAutorAtivo = "Todos";
+    let chartInstance = null;
+    let usuarioAtual = null;
+    let unsubMetas = null;
+    let unsubGastos = null;
+    let toastTimer = null;
+
+    // Utilitários
+    function escapeHtml(texto) {
+      const div = document.createElement("div");
+      div.textContent = texto == null ? "" : String(texto);
+      return div.innerHTML;
+    }
+
+    function formatarMoeda(valor) {
+      const num = Number(valor) || 0;
+      return `R$ ${num.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function obterTimestampMs(val) {
+      if (!val) return 0;
+      if (typeof val.toMillis === "function") return val.toMillis();
+      if (typeof val.seconds === "number") return val.seconds * 1000;
+      const ms = new Date(val).getTime();
+      return Number.isFinite(ms) ? ms : 0;
+    }
+
+    function emailEstaAutorizado(email) {
+      if (!email) return false;
+      const normalizado = String(email).trim().toLowerCase();
+      return EMAILS_AUTORIZADOS.map((e) => e.trim().toLowerCase()).includes(normalizado);
+    }
+
+    function mostrarToast(mensagem, isWarning = false) {
+      const toast = document.getElementById("toast-notificacao");
+      if (!toast) return;
+      toast.textContent = mensagem;
+      toast.className = isWarning ? "toast is-warning" : "toast";
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 3600);
+    }
+
+    function exibirAlertaFirestore(mensagem) {
+      const box = document.getElementById("alerta-firestore");
+      const texto = document.getElementById("alerta-firestore-texto");
+      if (!box || !texto) return;
+      texto.textContent = mensagem;
+      box.classList.remove("hidden");
+    }
+
+    function ocultarAlertaFirestore() {
+      const box = document.getElementById("alerta-firestore");
+      if (box) box.classList.add("hidden");
+    }
+
+    function exibirErroLogin(mensagem) {
+      const box = document.getElementById("msg-erro-login");
+      const texto = document.getElementById("texto-erro-login");
+      if (!box || !texto) return;
+      texto.textContent = mensagem;
+      box.classList.remove("hidden");
+    }
+
+    function ocultarErroLogin() {
+      const box = document.getElementById("msg-erro-login");
+      if (box) box.classList.add("hidden");
+    }
+
+    // Tratamento estruturado de erros Firestore
     function handleFirestoreError(error, operationType, path) {
       const currentUser = auth.currentUser;
       const errInfo = {
@@ -679,83 +1704,43 @@
       return errInfo;
     }
 
+    // Validação inicial de conexão ao Firestore
     async function testConnection() {
       try {
         await getDocFromServer(doc(db, "test", "connection"));
       } catch (error) {
         if (error instanceof Error && error.message.includes("the client is offline")) {
           console.error("Please check your Firebase configuration.");
+          exibirAlertaFirestore("Não foi possível conectar ao Firestore. Verifique a configuração do projeto.");
         }
       }
     }
     testConnection();
 
-    let metas = {
-      "Gasolina": 400,
-      "Transporte": 150,
-      "Alimentação": 1200,
-      "Lanche": 200,
-      "Entretenimento": 300,
-      "Contas": 300
-    };
-    let gastosAtuais = [];
-    let iniciado = false;
-    let chartInstance = null;
-    let usuarioAtual = null;
-    let unsubMetas = null;
-    let unsubGastos = null;
-
-    function obterTimestampMs(val) {
-      if (!val) return 0;
-      if (typeof val.toMillis === "function") return val.toMillis();
-      if (typeof val.seconds === "number") return val.seconds * 1000;
-      const ms = new Date(val).getTime();
-      return Number.isFinite(ms) ? ms : 0;
-    }
-
-    function atualizarUIAuth(user) {
-      const banner = document.getElementById("banner-auth-google");
-      const emailEl = document.getElementById("usuario-logado-email");
-      const btnSair = document.getElementById("btn-sair-google");
-      if (user) {
-        if (banner) banner.classList.add("hidden");
-        if (emailEl) {
-          emailEl.textContent = user.email || user.displayName || "Conectado";
-          emailEl.classList.remove("hidden");
-        }
-        if (btnSair) btnSair.classList.remove("hidden");
-      } else {
-        if (banner) banner.classList.remove("hidden");
-        if (emailEl) {
-          emailEl.textContent = "";
-          emailEl.classList.add("hidden");
-        }
-        if (btnSair) btnSair.classList.add("hidden");
-      }
-    }
-
-    function encerrarListenersFirestore() {
+    // Listeners em tempo real
+    function encerrarListeners() {
       if (unsubMetas) { unsubMetas(); unsubMetas = null; }
       if (unsubGastos) { unsubGastos(); unsubGastos = null; }
     }
 
-    function iniciarListenersUsuario(user) {
-      encerrarListenersFirestore();
-      if (!user) return;
+    function iniciarListenersCompartilhados(user) {
+      encerrarListeners();
+      ocultarAlertaFirestore();
 
-      const metaDocRef = doc(db, "configuracoes", user.uid);
-      unsubMetas = onSnapshot(metaDocRef, (docSnap) => {
+      const emailAtual = user.email.trim().toLowerCase();
+
+      // 1. Metas compartilhadas do casal
+      unsubMetas = onSnapshot(metasDocRef, (docSnap) => {
         if (docSnap.exists()) {
           const dados = docSnap.data();
           const metasAtualizadas = { ...metas };
-          CATEGORIAS_VALIDAS.forEach(cat => {
+          CATEGORIAS_VALIDAS.forEach((cat) => {
             const num = Number(dados[cat]);
             if (Number.isFinite(num) && num >= 0) {
               metasAtualizadas[cat] = num;
             }
           });
           metas = metasAtualizadas;
-          localStorage.setItem(METAS_BACKUP_KEY, JSON.stringify(metas));
         }
         const modal = document.getElementById("modal-metas");
         if (!modal || modal.classList.contains("hidden")) {
@@ -763,11 +1748,13 @@
         }
         atualizarInterface();
       }, (err) => {
-        handleFirestoreError(err, OperationType.GET, `configuracoes/${user.uid}`);
+        const info = handleFirestoreError(err, OperationType.GET, "configuracoes/casal_metas");
+        exibirAlertaFirestore(`Erro ao carregar metas compartilhadas: ${info.error}`);
         atualizarInterface();
       });
 
-      const q = query(transacoesCol, where("ownerId", "==", user.uid));
+      // 2. Despesas compartilhadas filtradas pelo e-mail autorizado
+      const q = query(transacoesCol, where("allowedEmails", "array-contains", emailAtual));
       unsubGastos = onSnapshot(q, (snapshot) => {
         const lista = [];
         snapshot.forEach((docItem) => {
@@ -775,91 +1762,111 @@
         });
         lista.sort((a, b) => obterTimestampMs(b.data) - obterTimestampMs(a.data));
         gastosAtuais = lista;
-        localStorage.setItem(GASTOS_BACKUP_KEY, JSON.stringify(gastosAtuais));
         atualizarInterface();
       }, (err) => {
-        handleFirestoreError(err, OperationType.LIST, "gastos");
-        const backupGastos = localStorage.getItem(GASTOS_BACKUP_KEY);
-        if (backupGastos) {
-          try { gastosAtuais = JSON.parse(backupGastos); } catch (e) {}
-        }
+        const info = handleFirestoreError(err, OperationType.LIST, "gastos");
+        exibirAlertaFirestore(`Erro ao sincronizar lançamentos: ${info.error}`);
         atualizarInterface();
       });
     }
 
-    window.entrarComGoogle = async function () {
+    // Autenticação Google restrita aos e-mails do casal
+    async function entrarComGoogle() {
       const btn = document.getElementById("btn-entrar-google");
+      ocultarErroLogin();
       if (btn) btn.disabled = true;
       try {
-        await signInWithPopup(auth, googleProvider);
-        mostrarToast("Conta Google conectada ao Firestore.");
+        const cred = await signInWithPopup(auth, googleProvider);
+        const email = cred.user?.email || "";
+        if (!cred.user?.emailVerified || !emailEstaAutorizado(email)) {
+          await signOut(auth);
+          exibirErroLogin(`Acesso negado para "${email || "conta desconhecida"}". Este painel é restrito aos e-mails autorizados do casal.`);
+        }
       } catch (err) {
-        console.error("Erro no login Google:", err);
-        mostrarToast("Não foi possível concluir o login Google.", true);
+        if (err && err.code === "auth/popup-closed-by-user") {
+          exibirErroLogin("Login cancelado. Clique novamente para entrar com sua conta Google.");
+        } else if (err && err.code === "auth/unauthorized-domain") {
+          exibirErroLogin("Domínio não autorizado no Firebase Authentication. Adicione este domínio em Authentication > Settings > Authorized domains.");
+        } else {
+          console.error("Erro no login Google:", err);
+          exibirErroLogin("Não foi possível autenticar com o Google. Tente novamente.");
+        }
       } finally {
         if (btn) btn.disabled = false;
       }
-    };
+    }
 
-    window.sairDoGoogle = async function () {
+    async function sairDaConta() {
       try {
-        encerrarListenersFirestore();
+        encerrarListeners();
+        fecharMetas();
         await signOut(auth);
-        mostrarToast("Conta Google desconectada.");
+        gastosAtuais = [];
+        mostrarToast("Sessão encerrada.");
       } catch (err) {
         console.error("Erro ao sair:", err);
+        mostrarToast("Não foi possível encerrar a sessão.", true);
       }
-    };
+    }
 
-    window.conectarFirebase = function () {
-      if (iniciado) {
-        if (usuarioAtual && !unsubMetas) iniciarListenersUsuario(usuarioAtual);
-        return;
-      }
-      iniciado = true;
+    onAuthStateChanged(auth, async (user) => {
+      const telaLogin = document.getElementById("tela-login");
+      const painel = document.getElementById("painel-gastos");
+      const authLoading = document.getElementById("auth-loading");
+      const authActions = document.getElementById("auth-actions");
+      const emailEl = document.getElementById("usuario-logado-email");
 
-      // Recuperar backup local específico deste projeto se houver
-      const backupMetas = localStorage.getItem(METAS_BACKUP_KEY);
-      if (backupMetas) {
-        try { metas = { ...metas, ...JSON.parse(backupMetas) }; } catch (e) {}
-      }
-      const backupGastosInicial = localStorage.getItem(GASTOS_BACKUP_KEY);
-      if (backupGastosInicial) {
-        try { gastosAtuais = JSON.parse(backupGastosInicial); } catch (e) {}
-      }
+      authLoading.classList.add("hidden");
+      authActions.classList.remove("hidden");
 
-      renderizarCamposMetas();
-      atualizarInterface();
-
-      onAuthStateChanged(auth, (user) => {
-        usuarioAtual = user;
-        atualizarUIAuth(user);
-        if (user) {
-          iniciarListenersUsuario(user);
-        } else {
-          encerrarListenersFirestore();
-          atualizarInterface();
+      if (user) {
+        const email = user.email || "";
+        if (!user.emailVerified || !emailEstaAutorizado(email)) {
+          encerrarListeners();
+          usuarioAtual = null;
+          painel.classList.add("hidden");
+          telaLogin.classList.remove("hidden");
+          exibirErroLogin(`Acesso negado para "${email || "conta desconhecida"}". Este painel é restrito aos e-mails autorizados do casal.`);
+          try { await signOut(auth); } catch (_) {}
+          return;
         }
-      });
-    };
 
+        usuarioAtual = user;
+        ocultarErroLogin();
+        emailEl.textContent = email;
+        telaLogin.classList.add("hidden");
+        painel.classList.remove("hidden");
+        renderizarCamposMetas();
+        atualizarInterface();
+        iniciarListenersCompartilhados(user);
+      } else {
+        encerrarListeners();
+        usuarioAtual = null;
+        gastosAtuais = [];
+        emailEl.textContent = "";
+        painel.classList.add("hidden");
+        telaLogin.classList.remove("hidden");
+      }
+    });
+
+    // Modal de Metas
     function renderizarCamposMetas() {
       const container = document.getElementById("inputs-metas");
       if (!container) return;
       container.innerHTML = "";
-      CATEGORIAS_VALIDAS.forEach(cat => {
-        const div = document.createElement("div");
-        div.className = "bg-zinc-50 p-3 rounded-lg border border-zinc-200";
+
+      CATEGORIAS_VALIDAS.forEach((cat) => {
+        const wrapper = document.createElement("div");
 
         const label = document.createElement("label");
-        label.className = "block font-medium text-zinc-700 mb-1.5 flex items-center";
-        label.innerHTML = `${ICONES_CATEGORIA_SVG[cat] || ''}<span>${cat}</span>`;
+        label.className = "field-label";
+        label.textContent = cat;
 
-        const wrapper = document.createElement("div");
-        wrapper.className = "relative";
+        const currencyWrap = document.createElement("div");
+        currencyWrap.className = "currency-wrap";
 
         const prefix = document.createElement("span");
-        prefix.className = "absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 text-xs font-mono";
+        prefix.className = "currency-prefix mono";
         prefix.textContent = "R$";
 
         const input = document.createElement("input");
@@ -870,24 +1877,42 @@
         input.required = true;
         input.dataset.categoria = cat;
         input.value = Number(metas[cat]) || 0;
-        input.className = "w-full pl-8 pr-2.5 py-2 border border-zinc-300 rounded-md focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 focus:outline-none bg-white font-mono text-xs tabular-nums";
+        input.className = "field-input has-prefix mono";
 
-        wrapper.appendChild(prefix);
-        wrapper.appendChild(input);
-        div.appendChild(label);
-        div.appendChild(wrapper);
-        container.appendChild(div);
+        currencyWrap.appendChild(prefix);
+        currencyWrap.appendChild(input);
+        wrapper.appendChild(label);
+        wrapper.appendChild(currencyWrap);
+        container.appendChild(wrapper);
       });
     }
-    window.renderizarCamposMetas = renderizarCamposMetas;
 
-    window.guardarMetas = async function (e) {
-      if (e && e.preventDefault) e.preventDefault();
+    function abrirMetas() {
+      const modal = document.getElementById("modal-metas");
+      if (!modal) return;
+      renderizarCamposMetas();
+      modal.classList.remove("hidden");
+      const primeiroInput = modal.querySelector("input");
+      if (primeiroInput) primeiroInput.focus();
+    }
+
+    function fecharMetas() {
+      const modal = document.getElementById("modal-metas");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    async function guardarMetas(e) {
+      e.preventDefault();
+      if (!usuarioAtual) {
+        mostrarToast("Faça login para salvar as metas.", true);
+        return;
+      }
+
       const campos = document.querySelectorAll('#inputs-metas input[data-categoria]');
-      if (campos.length === 0) return;
-
+      const btnSalvar = document.getElementById("btn-salvar-metas");
       const novasMetas = { ...metas };
-      campos.forEach(campo => {
+
+      campos.forEach((campo) => {
         const cat = campo.dataset.categoria;
         const val = parseFloat(String(campo.value).replace(",", ".").trim());
         if (cat && CATEGORIAS_VALIDAS.includes(cat) && Number.isFinite(val) && val >= 0) {
@@ -895,40 +1920,293 @@
         }
       });
 
-      metas = novasMetas;
-      localStorage.setItem(METAS_BACKUP_KEY, JSON.stringify(metas));
-      fecharMetas();
-      atualizarInterface();
-
-      if (!usuarioAtual) {
-        mostrarToast("Metas salvas localmente. Entre com Google para sincronizar.", true);
-        return;
-      }
-
       const payloadMetas = {
-        ownerId: usuarioAtual.uid,
-        Gasolina: Number(metas["Gasolina"]) || 0,
-        Transporte: Number(metas["Transporte"]) || 0,
-        "Alimentação": Number(metas["Alimentação"]) || 0,
-        Lanche: Number(metas["Lanche"]) || 0,
-        Entretenimento: Number(metas["Entretenimento"]) || 0,
-        Contas: Number(metas["Contas"]) || 0,
+        updatedBy: usuarioAtual.uid,
+        Gasolina: Number(novasMetas["Gasolina"]) || 0,
+        Transporte: Number(novasMetas["Transporte"]) || 0,
+        "Alimentação": Number(novasMetas["Alimentação"]) || 0,
+        Lanche: Number(novasMetas["Lanche"]) || 0,
+        Entretenimento: Number(novasMetas["Entretenimento"]) || 0,
+        Contas: Number(novasMetas["Contas"]) || 0,
         updatedAt: serverTimestamp()
       };
 
+      btnSalvar.disabled = true;
       try {
-        await setDoc(doc(db, "configuracoes", usuarioAtual.uid), payloadMetas);
-        mostrarToast("Metas atualizadas e sincronizadas no Firestore.");
+        await setDoc(metasDocRef, payloadMetas);
+        metas = novasMetas;
+        fecharMetas();
+        atualizarInterface();
+        ocultarAlertaFirestore();
+        mostrarToast("Metas compartilhadas salvas no Firestore.");
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `configuracoes/${usuarioAtual.uid}`);
-        mostrarToast("Metas salvas localmente (erro ao sincronizar no Firestore).", true);
+        const info = handleFirestoreError(err, OperationType.WRITE, "configuracoes/casal_metas");
+        exibirAlertaFirestore(`Falha ao salvar metas: ${info.error}`);
+        mostrarToast("Erro ao salvar metas no Firestore.", true);
+      } finally {
+        btnSalvar.disabled = false;
       }
-    };
+    }
+
+    // Novo Lançamento
+    async function adicionarDespesa(e) {
+      e.preventDefault();
+      if (!usuarioAtual) {
+        mostrarToast("Faça login para registrar lançamentos.", true);
+        return;
+      }
+
+      const form = document.getElementById("form-gasto");
+      const cat = document.getElementById("categoria").value;
+      const desc = document.getElementById("desc").value.trim().slice(0, 160);
+      const val = parseFloat(String(document.getElementById("valor").value).replace(",", "."));
+      const aut = document.getElementById("autor").value;
+      const btn = document.getElementById("btn-submit-gasto");
+
+      if (!CATEGORIAS_VALIDAS.includes(cat)) {
+        mostrarToast("Categoria inválida.", true);
+        return;
+      }
+      if (!AUTORES_VALIDOS.includes(aut)) {
+        mostrarToast("Responsável inválido.", true);
+        return;
+      }
+      if (!Number.isFinite(val) || val <= 0 || val > 1000000) {
+        mostrarToast("Informe um valor válido entre R$ 0,01 e R$ 1.000.000,00.", true);
+        return;
+      }
+      if (!desc) {
+        mostrarToast("Informe uma descrição para o lançamento.", true);
+        return;
+      }
+
+      const emailsCompartilhados = Array.from(
+        new Set(EMAILS_AUTORIZADOS.map((em) => em.trim().toLowerCase()))
+      ).slice(0, 2);
+
+      const novoGasto = {
+        ownerId: usuarioAtual.uid,
+        allowedEmails: emailsCompartilhados,
+        categoria: cat,
+        descricao: desc,
+        valor: val,
+        autor: aut,
+        data: serverTimestamp()
+      };
+
+      btn.disabled = true;
+      try {
+        await addDoc(transacoesCol, novoGasto);
+        form.reset();
+        ocultarAlertaFirestore();
+        mostrarToast("Lançamento salvo e compartilhado no Firestore.");
+      } catch (err) {
+        const info = handleFirestoreError(err, OperationType.CREATE, "gastos");
+        exibirAlertaFirestore(`Não foi possível salvar o lançamento: ${info.error}`);
+        mostrarToast("Erro ao salvar lançamento no Firestore.", true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Remover Lançamento
+    async function removerGasto(id) {
+      if (!usuarioAtual || !id) return;
+      try {
+        await deleteDoc(doc(db, "gastos", id));
+        ocultarAlertaFirestore();
+        mostrarToast("Lançamento removido.");
+      } catch (err) {
+        const info = handleFirestoreError(err, OperationType.DELETE, `gastos/${id}`);
+        exibirAlertaFirestore(`Erro ao remover lançamento: ${info.error}`);
+        mostrarToast("Não foi possível remover o lançamento.", true);
+      }
+    }
+
+    // Renderização do Painel & Gráfico
+    function atualizarGrafico(totalPorCategoria) {
+      const ctx = document.getElementById("canvas-grafico-barras");
+      if (!ctx || typeof Chart === "undefined") return;
+
+      const labels = CATEGORIAS_VALIDAS;
+      const gastosData = labels.map((c) => totalPorCategoria[c] || 0);
+      const metasData = labels.map((c) => metas[c] || 0);
+
+      let datasets = [];
+      if (modoGraficoAtual === "comparativo") {
+        datasets = [
+          {
+            label: "Gasto Realizado (R$)",
+            data: gastosData,
+            backgroundColor: "#18181b",
+            borderRadius: 3,
+            maxBarThickness: 32
+          },
+          {
+            label: "Meta Aprovada (R$)",
+            data: metasData,
+            backgroundColor: "#e4e4e7",
+            borderRadius: 3,
+            maxBarThickness: 32
+          }
+        ];
+      } else {
+        const coresBarras = labels.map((c) => {
+          const pct = metas[c] > 0 ? (totalPorCategoria[c] / metas[c]) * 100 : 0;
+          if (pct > 100) return "#09090b";
+          if (pct > 75) return "#27272a";
+          return "#71717a";
+        });
+        datasets = [
+          {
+            label: "Gasto Realizado (R$)",
+            data: gastosData,
+            backgroundColor: coresBarras,
+            borderRadius: 4,
+            maxBarThickness: 42
+          }
+        ];
+      }
+
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: true,
+              position: "bottom",
+              labels: {
+                boxWidth: 10,
+                font: { size: 11, family: "Plus Jakarta Sans, sans-serif" },
+                color: "#71717a"
+              }
+            },
+            tooltip: {
+              backgroundColor: "#09090b",
+              titleColor: "#fafafa",
+              bodyColor: "#e4e4e7",
+              borderColor: "#27272a",
+              borderWidth: 1,
+              padding: 10,
+              callbacks: {
+                label: (context) => ` ${context.dataset.label}: ${formatarMoeda(context.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 11 }, color: "#71717a" }
+            },
+            y: {
+              grid: { color: "#f4f4f5" },
+              ticks: {
+                font: { size: 10, family: "JetBrains Mono, monospace" },
+                color: "#71717a",
+                callback: (value) => "R$" + value
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function filtrarEAtualizarLista() {
+      const lista = document.getElementById("lista-gastos");
+      const busca = (document.getElementById("campo-busca")?.value || "").toLowerCase().trim();
+      const filtroAutorSelect = document.getElementById("filtro-autor-select")?.value || "Todos";
+      const filtroCategoriaSelect = document.getElementById("filtro-categoria-select")?.value || "Todas";
+
+      filtroAutorAtivo = filtroAutorSelect;
+
+      AUTORES_VALIDOS.forEach((autor) => {
+        const card = document.getElementById(`card-autor-${autor.toLowerCase()}`);
+        const label = document.getElementById(`label-filtro-${autor.toLowerCase()}`);
+        if (card && label) {
+          const ativo = filtroAutorSelect === autor;
+          card.classList.toggle("is-active", ativo);
+          label.textContent = ativo ? "Ativo" : "Filtrar";
+        }
+      });
+
+      const filtrados = gastosAtuais.filter((item) => {
+        const matchAutor = filtroAutorSelect === "Todos" || item.autor === filtroAutorSelect;
+        const matchCategoria = filtroCategoriaSelect === "Todas" || item.categoria === filtroCategoriaSelect;
+        const matchBusca =
+          busca === "" ||
+          (item.descricao && item.descricao.toLowerCase().includes(busca)) ||
+          (item.categoria && item.categoria.toLowerCase().includes(busca)) ||
+          (item.autor && item.autor.toLowerCase().includes(busca));
+        return matchAutor && matchCategoria && matchBusca;
+      });
+
+      document.getElementById("total-registros-texto").textContent =
+        `${filtrados.length} ${filtrados.length === 1 ? "registro listado" : "registros listados"}`;
+
+      lista.innerHTML = "";
+      if (filtrados.length === 0) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className = "ledger-empty";
+        emptyLi.textContent =
+          gastosAtuais.length === 0
+            ? "Nenhum lançamento registrado no período."
+            : "Nenhum lançamento corresponde aos filtros ativos.";
+        lista.appendChild(emptyLi);
+        return;
+      }
+
+      filtrados.forEach((item) => {
+        const iconSvg = ICONES_CATEGORIA_SVG[item.categoria] || "";
+        let dataStr = "";
+        if (item.data) {
+          try {
+            const ms = obterTimestampMs(item.data);
+            if (ms > 0) {
+              dataStr = new Date(ms).toLocaleDateString("pt-BR", {
+                day: "2-digit",
+                month: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit"
+              });
+            }
+          } catch (_) {}
+        }
+
+        const li = document.createElement("li");
+        li.className = "ledger-item";
+        li.innerHTML = `
+          <div class="ledger-main">
+            <div class="ledger-desc">${escapeHtml(item.descricao || "Sem descrição")}</div>
+            <div class="ledger-meta mono">
+              <span class="ledger-cat">${iconSvg}<span>${escapeHtml(item.categoria)}</span></span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>Pago por <strong style="color:var(--text-primary);font-family:var(--font-sans);">${escapeHtml(item.autor)}</strong></span>
+              ${dataStr ? `<span class="meta-sep" aria-hidden="true">·</span><span>${escapeHtml(dataStr)}</span>` : ""}
+            </div>
+          </div>
+          <div class="ledger-right">
+            <span class="ledger-amount mono">${formatarMoeda(item.valor)}</span>
+            <button type="button" class="btn-icon-delete" data-delete-id="${escapeHtml(item.id)}" title="Remover lançamento" aria-label="Remover lançamento">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              </svg>
+            </button>
+          </div>
+        `;
+        lista.appendChild(li);
+      });
+    }
 
     function atualizarInterface() {
-      const cardsContainer = document.getElementById("cards-categorias");
       const totalPorCategoria = {};
-      Object.keys(metas).forEach(cat => totalPorCategoria[cat] = 0);
+      CATEGORIAS_VALIDAS.forEach((cat) => { totalPorCategoria[cat] = 0; });
 
       let totalGastoGeral = 0;
       let totalLegends = 0;
@@ -938,12 +2216,10 @@
       let qtdNandaii = 0;
       let qtdAmbos = 0;
 
-      gastosAtuais.forEach(item => {
+      gastosAtuais.forEach((item) => {
         const val = Number(item.valor) || 0;
         if (totalPorCategoria[item.categoria] !== undefined) {
           totalPorCategoria[item.categoria] += val;
-        } else {
-          totalPorCategoria[item.categoria] = val;
         }
         totalGastoGeral += val;
 
@@ -959,365 +2235,130 @@
         }
       });
 
-      const totalEstipuladoGeral = Object.values(metas).reduce((acc, v) => acc + (Number(v) || 0), 0);
+      const totalEstipuladoGeral = CATEGORIAS_VALIDAS.reduce((acc, c) => acc + (Number(metas[c]) || 0), 0);
       const saldoRestanteGeral = totalEstipuladoGeral - totalGastoGeral;
       const porcentagemGeral = totalEstipuladoGeral > 0 ? (totalGastoGeral / totalEstipuladoGeral) * 100 : 0;
 
-      // Atualizar Resumo Geral Escuro (KPI)
-      document.getElementById("kpi-meta-total").innerText = `R$ ${totalEstipuladoGeral.toFixed(2)}`;
-      document.getElementById("kpi-gasto-total").innerText = `R$ ${totalGastoGeral.toFixed(2)}`;
+      // KPIs Consolidados
+      document.getElementById("kpi-meta-total").textContent = formatarMoeda(totalEstipuladoGeral);
+      document.getElementById("kpi-gasto-total").textContent = formatarMoeda(totalGastoGeral);
       const elSaldo = document.getElementById("kpi-saldo-restante");
-      elSaldo.innerText = `R$ ${saldoRestanteGeral.toFixed(2)}`;
-      if (saldoRestanteGeral < 0) {
-        elSaldo.className = "text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-400 underline decoration-zinc-500";
-      } else {
-        elSaldo.className = "text-base sm:text-xl font-mono tabular-nums font-semibold text-zinc-100";
-      }
-      document.getElementById("porcentagem-geral-badge").innerText = `${porcentagemGeral.toFixed(0)}% do limite`;
+      elSaldo.textContent = formatarMoeda(saldoRestanteGeral);
+      elSaldo.classList.toggle("kpi-value-over", saldoRestanteGeral < 0);
+      document.getElementById("porcentagem-geral-badge").textContent = `${porcentagemGeral.toFixed(0)}% do limite`;
       document.getElementById("kpi-barra-progresso").style.width = `${Math.min(porcentagemGeral, 100)}%`;
 
-      // Atualizar Responsáveis (Legends, Nandaii, Ambos)
-      document.getElementById("responsavel-total-geral").innerText = `R$ ${totalGastoGeral.toFixed(2)}`;
+      // Responsáveis
+      document.getElementById("responsavel-total-geral").textContent = formatarMoeda(totalGastoGeral);
       const pctLegends = totalGastoGeral > 0 ? (totalLegends / totalGastoGeral) * 100 : 0;
       const pctNandaii = totalGastoGeral > 0 ? (totalNandaii / totalGastoGeral) * 100 : 0;
       const pctAmbos = totalGastoGeral > 0 ? (totalAmbos / totalGastoGeral) * 100 : 0;
 
-      document.getElementById("total-legends").innerText = `R$ ${totalLegends.toFixed(2)}`;
-      document.getElementById("pct-legends").innerText = `${pctLegends.toFixed(0)}%`;
-      document.getElementById("qtd-legends").innerText = `${qtdLegends} ${qtdLegends === 1 ? 'registro' : 'registros'}`;
+      document.getElementById("total-legends").textContent = formatarMoeda(totalLegends);
+      document.getElementById("pct-legends").textContent = `${pctLegends.toFixed(0)}%`;
+      document.getElementById("qtd-legends").textContent = `${qtdLegends} ${qtdLegends === 1 ? "registro" : "registros"}`;
 
-      document.getElementById("total-nandaii").innerText = `R$ ${totalNandaii.toFixed(2)}`;
-      document.getElementById("pct-nandaii").innerText = `${pctNandaii.toFixed(0)}%`;
-      document.getElementById("qtd-nandaii").innerText = `${qtdNandaii} ${qtdNandaii === 1 ? 'registro' : 'registros'}`;
+      document.getElementById("total-nandaii").textContent = formatarMoeda(totalNandaii);
+      document.getElementById("pct-nandaii").textContent = `${pctNandaii.toFixed(0)}%`;
+      document.getElementById("qtd-nandaii").textContent = `${qtdNandaii} ${qtdNandaii === 1 ? "registro" : "registros"}`;
 
-      document.getElementById("total-ambos").innerText = `R$ ${totalAmbos.toFixed(2)}`;
-      document.getElementById("pct-ambos").innerText = `${pctAmbos.toFixed(0)}%`;
-      document.getElementById("qtd-ambos").innerText = `${qtdAmbos} ${qtdAmbos === 1 ? 'registro' : 'registros'}`;
+      document.getElementById("total-ambos").textContent = formatarMoeda(totalAmbos);
+      document.getElementById("pct-ambos").textContent = `${pctAmbos.toFixed(0)}%`;
+      document.getElementById("qtd-ambos").textContent = `${qtdAmbos} ${qtdAmbos === 1 ? "registro" : "registros"}`;
 
-      document.getElementById("legenda-pct-legends").innerText = `${pctLegends.toFixed(0)}%`;
-      document.getElementById("legenda-pct-nandaii").innerText = `${pctNandaii.toFixed(0)}%`;
-      document.getElementById("legenda-pct-ambos").innerText = `${pctAmbos.toFixed(0)}%`;
+      document.getElementById("legenda-pct-legends").textContent = `${pctLegends.toFixed(0)}%`;
+      document.getElementById("legenda-pct-nandaii").textContent = `${pctNandaii.toFixed(0)}%`;
+      document.getElementById("legenda-pct-ambos").textContent = `${pctAmbos.toFixed(0)}%`;
 
       document.getElementById("barra-prop-legends").style.width = `${pctLegends}%`;
       document.getElementById("barra-prop-nandaii").style.width = `${pctNandaii}%`;
       document.getElementById("barra-prop-ambos").style.width = `${pctAmbos}%`;
 
       // Cards de Categorias
+      const cardsContainer = document.getElementById("cards-categorias");
       cardsContainer.innerHTML = "";
-      Object.keys(metas).forEach(cat => {
-        const estipulado = metas[cat] || 0;
+
+      CATEGORIAS_VALIDAS.forEach((cat) => {
+        const estipulado = Number(metas[cat]) || 0;
         const gasto = totalPorCategoria[cat] || 0;
         const restante = estipulado - gasto;
         const porcentagem = estipulado > 0 ? (gasto / estipulado) * 100 : 0;
-        const iconSvg = ICONES_CATEGORIA_SVG[cat] || '';
+        const iconSvg = ICONES_CATEGORIA_SVG[cat] || "";
 
-        const card = document.createElement("div");
-        card.className = "bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex flex-col justify-between hover:border-zinc-300 transition";
+        const card = document.createElement("article");
+        card.className = "cat-card";
         card.innerHTML = `
           <div>
-            <div class="flex justify-between items-center mb-1.5">
-              <span class="font-semibold text-zinc-900 text-sm flex items-center">
-                ${iconSvg}
-                <span>${cat}</span>
-              </span>
-              <span class="text-xs font-mono tabular-nums text-zinc-600 px-1.5 py-0.5 rounded bg-zinc-100">
-                ${porcentagem.toFixed(0)}%
-              </span>
+            <div class="cat-head">
+              <span class="cat-name">${iconSvg}<span>${escapeHtml(cat)}</span></span>
+              <span class="cat-pct mono">${porcentagem.toFixed(0)}%</span>
             </div>
-            <div class="w-full bg-zinc-100 rounded-full h-1.5 mb-3 overflow-hidden">
-              <div class="h-1.5 rounded-full bg-zinc-900 transition-all duration-300" style="width: ${Math.min(porcentagem, 100)}%"></div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${Math.min(porcentagem, 100)}%"></div>
             </div>
-            <div class="flex justify-between items-baseline mb-2">
-              <span class="text-xs text-zinc-500">Saldo Restante:</span>
-              <span class="text-base font-mono tabular-nums font-semibold ${restante < 0 ? 'text-zinc-900 underline decoration-zinc-400' : 'text-zinc-900'}">
-                R$ ${restante.toFixed(2)}
-              </span>
+            <div class="cat-balance-row">
+              <span class="cat-balance-label">Saldo Restante</span>
+              <span class="cat-balance-val mono ${restante < 0 ? "is-over" : ""}">${formatarMoeda(restante)}</span>
             </div>
           </div>
-          <div class="pt-2 border-t border-zinc-100 flex justify-between text-[11px] text-zinc-500 font-mono">
-            <span>Gasto: <strong class="text-zinc-800">R$ ${gasto.toFixed(2)}</strong></span>
-            <span>Meta: <strong class="text-zinc-800">R$ ${estipulado.toFixed(2)}</strong></span>
+          <div class="cat-foot mono">
+            <span>Gasto: <strong>${formatarMoeda(gasto)}</strong></span>
+            <span>Meta: <strong>${formatarMoeda(estipulado)}</strong></span>
           </div>
         `;
         cardsContainer.appendChild(card);
       });
 
-      // Atualizar Gráfico Chart.js
-      window.atualizarGrafico = function() {
-        const ctx = document.getElementById("canvas-grafico-barras");
-        if (!ctx) return;
-
-        const labels = Object.keys(metas);
-        const gastosData = labels.map(c => totalPorCategoria[c] || 0);
-        const metasData = labels.map(c => metas[c] || 0);
-
-        let datasets = [];
-        if (modoGraficoAtual === "comparativo") {
-          datasets = [
-            {
-              label: "Gasto Realizado (R$)",
-              data: gastosData,
-              backgroundColor: "#18181b",
-              borderRadius: 3,
-              maxBarThickness: 32
-            },
-            {
-              label: "Meta Aprovada (R$)",
-              data: metasData,
-              backgroundColor: "#e4e4e7",
-              borderRadius: 3,
-              maxBarThickness: 32
-            }
-          ];
-        } else {
-          // Apenas Gastos com escala monocromática executiva
-          const coresBarras = labels.map(c => {
-            const pct = metas[c] > 0 ? (totalPorCategoria[c] / metas[c]) * 100 : 0;
-            if (pct > 100) return "#09090b";
-            if (pct > 75) return "#27272a";
-            return "#71717a";
-          });
-          datasets = [
-            {
-              label: "Gasto Realizado (R$)",
-              data: gastosData,
-              backgroundColor: coresBarras,
-              borderRadius: 4,
-              maxBarThickness: 42
-            }
-          ];
-        }
-
-        if (chartInstance) {
-          chartInstance.destroy();
-        }
-
-        chartInstance = new Chart(ctx, {
-          type: "bar",
-          data: {
-            labels: labels,
-            datasets: datasets
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: {
-                display: true,
-                position: "bottom",
-                labels: {
-                  boxWidth: 10,
-                  font: { size: 11, family: "sans-serif" },
-                  color: "#71717a"
-                }
-              },
-              tooltip: {
-                backgroundColor: "#09090b",
-                titleColor: "#fafafa",
-                bodyColor: "#e4e4e7",
-                borderColor: "#27272a",
-                borderWidth: 1,
-                padding: 10,
-                callbacks: {
-                  label: function(context) {
-                    return ` ${context.dataset.label}: R$ ${Number(context.raw).toFixed(2)}`;
-                  }
-                }
-              }
-            },
-            scales: {
-              x: {
-                grid: { display: false },
-                ticks: { font: { size: 11 }, color: "#71717a" }
-              },
-              y: {
-                grid: { color: "#f4f4f5" },
-                ticks: {
-                  font: { size: 10, family: "monospace" },
-                  color: "#71717a",
-                  callback: function(value) { return "R$" + value; }
-                }
-              }
-            }
-          }
-        });
-      };
-
-      window.atualizarGrafico();
+      atualizarGrafico(totalPorCategoria);
       filtrarEAtualizarLista();
     }
 
-    window.filtrarEAtualizarLista = function() {
-      const lista = document.getElementById("lista-gastos");
-      const busca = document.getElementById("campo-busca") ? document.getElementById("campo-busca").value.toLowerCase().trim() : "";
-      const filtroAutorSelect = document.getElementById("filtro-autor-select") ? document.getElementById("filtro-autor-select").value : "Todos";
-      const filtroCategoriaSelect = document.getElementById("filtro-categoria-select") ? document.getElementById("filtro-categoria-select").value : "Todas";
+    // Event Listeners
+    document.getElementById("btn-entrar-google").addEventListener("click", entrarComGoogle);
+    document.getElementById("btn-sair").addEventListener("click", sairDaConta);
+    document.getElementById("btn-metas").addEventListener("click", abrirMetas);
+    document.getElementById("btn-fechar-modal").addEventListener("click", fecharMetas);
+    document.getElementById("btn-cancelar-metas").addEventListener("click", fecharMetas);
+    document.getElementById("btn-fechar-alerta").addEventListener("click", ocultarAlertaFirestore);
+    document.getElementById("form-metas").addEventListener("submit", guardarMetas);
+    document.getElementById("form-gasto").addEventListener("submit", adicionarDespesa);
+    document.getElementById("campo-busca").addEventListener("input", filtrarEAtualizarLista);
+    document.getElementById("filtro-autor-select").addEventListener("change", filtrarEAtualizarLista);
+    document.getElementById("filtro-categoria-select").addEventListener("change", filtrarEAtualizarLista);
 
-      // Atualizar estilos dos cards de autor
-      ["Legends", "Nandaii", "Ambos"].forEach(a => {
-        const card = document.getElementById(`card-autor-${a.toLowerCase()}`);
-        const label = document.getElementById(`label-filtro-${a.toLowerCase()}`);
-        if (card && label) {
-          if (filtroAutorSelect === a) {
-            card.className = "p-4 rounded-lg border border-zinc-900 bg-zinc-900 text-white shadow-xs transition cursor-pointer flex flex-col justify-between";
-            label.innerText = "Ativo ✓";
-          } else {
-            card.className = "p-4 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white text-zinc-900 transition cursor-pointer flex flex-col justify-between";
-            label.innerText = "Filtrar";
-          }
-        }
+    document.getElementById("modal-metas").addEventListener("click", (e) => {
+      if (e.target.id === "modal-metas") fecharMetas();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") fecharMetas();
+    });
+
+    document.querySelectorAll(".payer-card[data-autor]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const autor = btn.dataset.autor;
+        const select = document.getElementById("filtro-autor-select");
+        select.value = filtroAutorAtivo === autor ? "Todos" : autor;
+        filtrarEAtualizarLista();
       });
+    });
 
-      const filtrados = gastosAtuais.filter(item => {
-        const matchAutor = filtroAutorSelect === "Todos" || item.autor === filtroAutorSelect;
-        const matchCategoria = filtroCategoriaSelect === "Todas" || item.categoria === filtroCategoriaSelect;
-        const matchBusca = busca === "" ||
-          (item.descricao && item.descricao.toLowerCase().includes(busca)) ||
-          (item.categoria && item.categoria.toLowerCase().includes(busca)) ||
-          (item.autor && item.autor.toLowerCase().includes(busca));
-        return matchAutor && matchCategoria && matchBusca;
-      });
-
-      document.getElementById("total-registros-texto").innerText = `${filtrados.length} ${filtrados.length === 1 ? 'registro listado' : 'registros listados'}`;
-
-      lista.innerHTML = "";
-      if (filtrados.length === 0) {
-        lista.innerHTML = `<li class="py-8 text-zinc-400 text-center text-xs">${gastosAtuais.length === 0 ? "Nenhum lançamento registrado no período." : "Nenhum lançamento corresponde aos filtros ativos."}</li>`;
-        return;
-      }
-
-      filtrados.forEach(item => {
-        const iconSvg = ICONES_CATEGORIA_SVG[item.categoria] || '';
-        let dataStr = "";
-        if (item.data) {
-          try {
-            const d = item.data.seconds ? new Date(item.data.seconds * 1000) : new Date(item.data);
-            dataStr = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-          } catch (e) {}
-        }
-
-        const li = document.createElement("li");
-        li.className = "py-3 flex justify-between items-center gap-3 hover:bg-zinc-50/80 px-2 rounded-lg transition";
-        li.innerHTML = `
-          <div class="min-w-0 pr-2">
-            <div class="font-medium text-zinc-900 truncate text-sm">${item.descricao || "Sem descrição"}</div>
-            <div class="text-xs text-zinc-500 flex flex-wrap items-center gap-1.5 mt-0.5 font-mono">
-              <span class="inline-flex items-center text-zinc-700">
-                ${iconSvg}
-                <span>${item.categoria}</span>
-              </span>
-              <span class="text-zinc-300">·</span>
-              <span>Pago por <strong class="text-zinc-700 font-sans">${item.autor}</strong></span>
-              ${dataStr ? `<span class="text-zinc-300">·</span><span class="text-[11px] text-zinc-400">${dataStr}</span>` : ""}
-            </div>
-          </div>
-          <div class="flex items-center gap-3 shrink-0">
-            <span class="font-mono tabular-nums font-semibold text-zinc-900 text-sm">R$ ${Number(item.valor).toFixed(2)}</span>
-            <button onclick="removerGasto('${item.id}')" class="text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 p-1.5 rounded transition cursor-pointer" title="Remover lançamento">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-              </svg>
-            </button>
-          </div>
-        `;
-        lista.appendChild(li);
-      });
-    };
-
-    window.adicionarDespesa = async function (e) {
-      e.preventDefault();
-      const form = document.getElementById("form-gasto");
-      const cat = document.getElementById("categoria").value;
-      const desc = document.getElementById("desc").value.trim().slice(0, 160);
-      const val = parseFloat(document.getElementById("valor").value.replace(",", "."));
-      const aut = document.getElementById("autor").value;
-      const btn = document.getElementById("btn-submit-gasto");
-
-      if (!CATEGORIAS_VALIDAS.includes(cat)) {
-        mostrarToast("Categoria inválida.", true);
-        return;
-      }
-      if (!AUTORES_VALIDOS.includes(aut)) {
-        mostrarToast("Responsável inválido.", true);
-        return;
-      }
-      if (!Number.isFinite(val) || val <= 0 || val > 1000000) {
-        mostrarToast("Informe um valor monetário válido (até R$ 1.000.000).", true);
-        return;
-      }
-      if (!desc) {
-        mostrarToast("Informe uma descrição.", true);
-        return;
-      }
-
-      if (!usuarioAtual) {
-        gastosAtuais.unshift({
-          id: "local_" + Date.now(),
-          categoria: cat,
-          descricao: desc,
-          valor: val,
-          autor: aut,
-          data: new Date().toISOString()
+    document.querySelectorAll(".segmented-btn[data-modo]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        modoGraficoAtual = btn.dataset.modo;
+        document.querySelectorAll(".segmented-btn[data-modo]").forEach((b) => {
+          b.classList.toggle("is-active", b.dataset.modo === modoGraficoAtual);
         });
-        localStorage.setItem(GASTOS_BACKUP_KEY, JSON.stringify(gastosAtuais));
-        form.reset();
         atualizarInterface();
-        mostrarToast("Salvo localmente. Entre com Google para sincronizar no Firestore.", true);
-        return;
+      });
+    });
+
+    document.getElementById("lista-gastos").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-delete-id]");
+      if (btn && btn.dataset.deleteId) {
+        removerGasto(btn.dataset.deleteId);
       }
-
-      btn.disabled = true;
-      const novoGasto = {
-        ownerId: usuarioAtual.uid,
-        categoria: cat,
-        descricao: desc,
-        valor: val,
-        autor: aut,
-        data: serverTimestamp()
-      };
-
-      try {
-        await addDoc(transacoesCol, novoGasto);
-        form.reset();
-        mostrarToast("Lançamento registrado no Firestore.");
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, "gastos");
-        gastosAtuais.unshift({
-          id: "local_" + Date.now(),
-          categoria: cat,
-          descricao: desc,
-          valor: val,
-          autor: aut,
-          data: new Date().toISOString()
-        });
-        localStorage.setItem(GASTOS_BACKUP_KEY, JSON.stringify(gastosAtuais));
-        form.reset();
-        atualizarInterface();
-        mostrarToast("Salvo localmente (erro ao sincronizar no Firestore).", true);
-      } finally {
-        btn.disabled = false;
-      }
-    };
-
-    window.removerGasto = async function (id) {
-      try {
-        if (id.startsWith("local_") || !usuarioAtual) {
-          gastosAtuais = gastosAtuais.filter(g => g.id !== id);
-          localStorage.setItem(GASTOS_BACKUP_KEY, JSON.stringify(gastosAtuais));
-          atualizarInterface();
-        } else {
-          await deleteDoc(doc(db, "gastos", id));
-          mostrarToast("Lançamento removido.");
-        }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, `gastos/${id}`);
-        mostrarToast("Erro ao remover lançamento no Firestore.", true);
-      }
-    };
-
-    if (localStorage.getItem("acesso_autorizado") === "true") {
-      window.conectarFirebase();
-    }
+    });
   </script>
 </body>
 </html>

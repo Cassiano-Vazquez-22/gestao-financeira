@@ -1,103 +1,204 @@
 /**
- * Security Rules Specification Tests (Dirty Dozen Adversarial Payloads)
- * Verifies that all 12 invalid payloads are rejected by firestore.rules.
+ * Security TDD Specification for Gestão Orçamentária de Casal (`firestore.rules`)
+ * Verifies that all "Dirty Dozen" adversarial payloads are rejected with PERMISSION_DENIED.
  */
 
-export const DIRTY_DOZEN_PAYLOADS = [
+export interface SecurityTestCase {
+  name: string;
+  operation: 'get' | 'list' | 'create' | 'update' | 'delete';
+  path: string;
+  auth: { uid: string; email?: string; email_verified?: boolean } | null;
+  payload?: Record<string, unknown>;
+  expected: 'ALLOW' | 'PERMISSION_DENIED';
+}
+
+const AUTHORIZED_EMAIL = 'cassianovazquez@gmail.com';
+const OUTSIDER_EMAIL = 'intruso@example.com';
+
+export const dirtyDozenTests: SecurityTestCase[] = [
   {
-    name: '1. Unauthenticated gasto create',
+    name: '1. Unauthenticated Write to /gastos',
+    operation: 'create',
+    path: '/gastos/doc_1',
     auth: null,
-    path: '/gastos/gasto1',
+    payload: {
+      ownerId: 'user_a',
+      allowedEmails: [AUTHORIZED_EMAIL],
+      categoria: 'Gasolina',
+      descricao: 'Posto',
+      valor: 100,
+      autor: 'Legends',
+      data: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Unauthorized Verified Email Write to /gastos',
     operation: 'create',
-    payload: { ownerId: 'u1', categoria: 'Gasolina', descricao: 'Posto', valor: 100, autor: 'Legends', data: 'SERVER_TIME' },
-    expected: 'PERMISSION_DENIED'
+    path: '/gastos/doc_2',
+    auth: { uid: 'outsider', email: OUTSIDER_EMAIL, email_verified: true },
+    payload: {
+      ownerId: 'outsider',
+      allowedEmails: [OUTSIDER_EMAIL],
+      categoria: 'Gasolina',
+      descricao: 'Posto',
+      valor: 100,
+      autor: 'Legends',
+      data: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '2. Unverified email gasto create',
-    auth: { uid: 'u1', token: { email_verified: false } },
-    path: '/gastos/gasto2',
+    name: '3. Unverified Email Spoofing Attack',
     operation: 'create',
-    payload: { ownerId: 'u1', categoria: 'Gasolina', descricao: 'Posto', valor: 100, autor: 'Legends', data: 'SERVER_TIME' },
-    expected: 'PERMISSION_DENIED'
+    path: '/gastos/doc_3',
+    auth: { uid: 'spoof', email: AUTHORIZED_EMAIL, email_verified: false },
+    payload: {
+      ownerId: 'spoof',
+      allowedEmails: [AUTHORIZED_EMAIL],
+      categoria: 'Gasolina',
+      descricao: 'Posto',
+      valor: 100,
+      autor: 'Legends',
+      data: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '3. Identity spoofing ownerId mismatch',
-    auth: { uid: 'u1', token: { email_verified: true } },
-    path: '/gastos/gasto3',
+    name: '4. Identity Spoofing on ownerId',
     operation: 'create',
-    payload: { ownerId: 'victim', categoria: 'Gasolina', descricao: 'Posto', valor: 100, autor: 'Legends', data: 'SERVER_TIME' },
-    expected: 'PERMISSION_DENIED'
+    path: '/gastos/doc_4',
+    auth: { uid: 'user_a', email: AUTHORIZED_EMAIL, email_verified: true },
+    payload: {
+      ownerId: 'other_uid',
+      allowedEmails: [AUTHORIZED_EMAIL],
+      categoria: 'Gasolina',
+      descricao: 'Posto',
+      valor: 100,
+      autor: 'Legends',
+      data: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '4. Shadow field injection on gasto',
-    auth: { uid: 'u1', token: { email_verified: true } },
-    path: '/gastos/gasto4',
+    name: '5. Shadow Field Injection on /gastos',
     operation: 'create',
-    payload: { ownerId: 'u1', categoria: 'Gasolina', descricao: 'Posto', valor: 100, autor: 'Legends', data: 'SERVER_TIME', isAdmin: true },
-    expected: 'PERMISSION_DENIED'
+    path: '/gastos/doc_5',
+    auth: { uid: 'user_a', email: AUTHORIZED_EMAIL, email_verified: true },
+    payload: {
+      ownerId: 'user_a',
+      allowedEmails: [AUTHORIZED_EMAIL],
+      categoria: 'Gasolina',
+      descricao: 'Posto',
+      valor: 100,
+      autor: 'Legends',
+      data: 'SERVER_TIMESTAMP',
+      isAdmin: true,
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '5. Client-forged timestamp on gasto create',
-    auth: { uid: 'u1', token: { email_verified: true } },
-    path: '/gastos/gasto5',
+    name: '6. Client-Spoofed Timestamp on /gastos',
     operation: 'create',
-    payload: { ownerId: 'u1', categoria: 'Gasolina', descricao: 'Posto', valor: 100, autor: 'Legends', data: '2020-01-01T00:00:00Z' },
-    expected: 'PERMISSION_DENIED'
+    path: '/gastos/doc_6',
+    auth: { uid: 'user_a', email: AUTHORIZED_EMAIL, email_verified: true },
+    payload: {
+      ownerId: 'user_a',
+      allowedEmails: [AUTHORIZED_EMAIL],
+      categoria: 'Gasolina',
+      descricao: 'Posto',
+      valor: 100,
+      autor: 'Legends',
+      data: '2020-01-01T00:00:00Z',
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '6. Invalid category enum',
-    auth: { uid: 'u1', token: { email_verified: true } },
-    path: '/gastos/gasto6',
+    name: '7. AllowedEmails Array Poisoning (Unauthorized Email / Oversize)',
     operation: 'create',
-    payload: { ownerId: 'u1', categoria: 'Invalida', descricao: 'Posto', valor: 100, autor: 'Legends', data: 'SERVER_TIME' },
-    expected: 'PERMISSION_DENIED'
+    path: '/gastos/doc_7',
+    auth: { uid: 'user_a', email: AUTHORIZED_EMAIL, email_verified: true },
+    payload: {
+      ownerId: 'user_a',
+      allowedEmails: [AUTHORIZED_EMAIL, OUTSIDER_EMAIL],
+      categoria: 'Gasolina',
+      descricao: 'Posto',
+      valor: 100,
+      autor: 'Legends',
+      data: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '7. Oversized description (>160 chars)',
-    auth: { uid: 'u1', token: { email_verified: true } },
-    path: '/gastos/gasto7',
+    name: '8. Invalid Category Enum',
     operation: 'create',
-    payload: { ownerId: 'u1', categoria: 'Gasolina', descricao: 'x'.repeat(200), valor: 100, autor: 'Legends', data: 'SERVER_TIME' },
-    expected: 'PERMISSION_DENIED'
+    path: '/gastos/doc_8',
+    auth: { uid: 'user_a', email: AUTHORIZED_EMAIL, email_verified: true },
+    payload: {
+      ownerId: 'user_a',
+      allowedEmails: [AUTHORIZED_EMAIL],
+      categoria: 'Crypto',
+      descricao: 'Compra',
+      valor: 100,
+      autor: 'Legends',
+      data: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '8. Negative valor',
-    auth: { uid: 'u1', token: { email_verified: true } },
-    path: '/gastos/gasto8',
+    name: '9. Description Resource Exhaustion (> 160 chars)',
     operation: 'create',
-    payload: { ownerId: 'u1', categoria: 'Gasolina', descricao: 'Posto', valor: -50, autor: 'Legends', data: 'SERVER_TIME' },
-    expected: 'PERMISSION_DENIED'
+    path: '/gastos/doc_9',
+    auth: { uid: 'user_a', email: AUTHORIZED_EMAIL, email_verified: true },
+    payload: {
+      ownerId: 'user_a',
+      allowedEmails: [AUTHORIZED_EMAIL],
+      categoria: 'Lanche',
+      descricao: 'A'.repeat(200),
+      valor: 30,
+      autor: 'Ambos',
+      data: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '9. Poisoned document ID',
-    auth: { uid: 'u1', token: { email_verified: true } },
-    path: `/gastos/${'a'.repeat(150)}`,
+    name: '10. Negative Expense Value',
     operation: 'create',
-    payload: { ownerId: 'u1', categoria: 'Gasolina', descricao: 'Posto', valor: 50, autor: 'Legends', data: 'SERVER_TIME' },
-    expected: 'PERMISSION_DENIED'
+    path: '/gastos/doc_10',
+    auth: { uid: 'user_a', email: AUTHORIZED_EMAIL, email_verified: true },
+    payload: {
+      ownerId: 'user_a',
+      allowedEmails: [AUTHORIZED_EMAIL],
+      categoria: 'Contas',
+      descricao: 'Energia',
+      valor: -50,
+      autor: 'Ambos',
+      data: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '10. Cross-user configuracoes write',
-    auth: { uid: 'attacker', token: { email_verified: true } },
-    path: '/configuracoes/victim',
+    name: '11. Arbitrary Config Document Hijack',
     operation: 'create',
-    payload: { ownerId: 'victim', Gasolina: 400, Transporte: 150, 'Alimentação': 1200, Lanche: 200, Entretenimento: 300, Contas: 300, updatedAt: 'SERVER_TIME' },
-    expected: 'PERMISSION_DENIED'
+    path: '/configuracoes/arbitrary_id',
+    auth: { uid: 'user_a', email: AUTHORIZED_EMAIL, email_verified: true },
+    payload: {
+      updatedBy: 'user_a',
+      Gasolina: 400,
+      Transporte: 150,
+      'Alimentação': 1200,
+      Lanche: 200,
+      Entretenimento: 300,
+      Contas: 300,
+      updatedAt: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
   },
   {
-    name: '11. Shadow field injection on configuracoes',
-    auth: { uid: 'u1', token: { email_verified: true } },
-    path: '/configuracoes/u1',
-    operation: 'update',
-    payload: { ownerId: 'u1', Gasolina: 500, Transporte: 150, 'Alimentação': 1200, Lanche: 200, Entretenimento: 300, Contas: 300, updatedAt: 'SERVER_TIME', role: 'admin' },
-    expected: 'PERMISSION_DENIED'
-  },
-  {
-    name: '12. Unauthorized list on configuracoes',
-    auth: { uid: 'u1', token: { email_verified: true } },
-    path: '/configuracoes',
+    name: '12. Blanket List on /configuracoes',
     operation: 'list',
-    payload: null,
-    expected: 'PERMISSION_DENIED'
-  }
+    path: '/configuracoes',
+    auth: { uid: 'user_a', email: AUTHORIZED_EMAIL, email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

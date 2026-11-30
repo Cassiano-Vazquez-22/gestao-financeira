@@ -27,15 +27,42 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    // Lista de e-mails autorizados do casal (sempre em minúsculas).
+    // Adicione o e-mail do seu parceiro aqui e no array EMAILS_AUTORIZADOS do index.html.
+    function authorizedCoupleEmails() {
+      return [
+        'cassianovazquez@gmail.com'
+      ];
+    }
+
+    function isAuthorizedCoupleMember() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in authorizedCoupleEmails();
+    }
+
     function isValidBudgetAmount(val) {
       return val is number && val >= 0 && val <= 1000000;
     }
 
+    function isValidAllowedEmails(emails) {
+      return emails is list
+        && emails.size() >= 1
+        && emails.size() <= 2
+        && emails[0] is string
+        && emails[0].size() >= 3
+        && emails[0].size() <= 120
+        && (emails.size() == 1 || (emails[1] is string && emails[1].size() >= 3 && emails[1].size() <= 120))
+        && emails.hasOnly(authorizedCoupleEmails())
+        && request.auth.token.email.lower() in emails;
+    }
+
     function isValidGasto(data) {
-      return data.keys().hasAll(['ownerId', 'categoria', 'descricao', 'valor', 'autor', 'data'])
-        && data.keys().hasOnly(['ownerId', 'categoria', 'descricao', 'valor', 'autor', 'data'])
+      return data.keys().hasAll(['ownerId', 'allowedEmails', 'categoria', 'descricao', 'valor', 'autor', 'data'])
+        && data.keys().hasOnly(['ownerId', 'allowedEmails', 'categoria', 'descricao', 'valor', 'autor', 'data'])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
+        && isValidAllowedEmails(data.allowedEmails)
         && data.categoria is string
         && data.categoria.size() >= 1
         && data.categoria.size() <= 32
@@ -54,10 +81,10 @@ service cloud.firestore {
     }
 
     function isValidMetas(data) {
-      return data.keys().hasAll(['ownerId', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt'])
-        && isValidId(data.ownerId)
-        && data.ownerId == request.auth.uid
+      return data.keys().hasAll(['updatedBy', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt'])
+        && data.keys().hasOnly(['updatedBy', 'Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt'])
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
         && isValidBudgetAmount(data.Gasolina)
         && isValidBudgetAmount(data.Transporte)
         && isValidBudgetAmount(data['Alimentação'])
@@ -68,52 +95,51 @@ service cloud.firestore {
     }
 
     match /gastos/{gastoId} {
-      allow get: if isSignedIn()
+      allow get: if isAuthorizedCoupleMember()
         && isValidId(gastoId)
-        && existing().ownerId == request.auth.uid;
+        && request.auth.token.email.lower() in existing().allowedEmails;
 
-      allow list: if isSignedIn()
-        && resource.data.ownerId == request.auth.uid;
+      allow list: if isAuthorizedCoupleMember()
+        && request.auth.token.email.lower() in resource.data.allowedEmails;
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthorizedCoupleMember()
         && isValidId(gastoId)
         && isValidGasto(incoming())
         && incoming().data == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isAuthorizedCoupleMember()
         && isValidId(gastoId)
         && isValidGasto(incoming())
+        && request.auth.token.email.lower() in existing().allowedEmails
         && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().data == existing().data
-        && incoming().diff(existing()).affectedKeys().hasOnly(['categoria', 'descricao', 'valor', 'autor']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['categoria', 'descricao', 'valor', 'autor', 'allowedEmails']);
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isAuthorizedCoupleMember()
         && isValidId(gastoId)
-        && existing().ownerId == request.auth.uid;
+        && request.auth.token.email.lower() in existing().allowedEmails;
     }
 
-    match /configuracoes/{userId} {
-      allow get: if isSignedIn()
-        && isValidId(userId)
-        && userId == request.auth.uid;
+    match /configuracoes/{configId} {
+      allow get: if isAuthorizedCoupleMember()
+        && isValidId(configId)
+        && configId == 'casal_metas';
 
       allow list: if false;
 
-      allow create: if isVerifiedUser()
-        && isValidId(userId)
-        && userId == request.auth.uid
+      allow create: if isAuthorizedCoupleMember()
+        && isValidId(configId)
+        && configId == 'casal_metas'
         && isValidMetas(incoming())
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
-        && isValidId(userId)
-        && userId == request.auth.uid
+      allow update: if isAuthorizedCoupleMember()
+        && isValidId(configId)
+        && configId == 'casal_metas'
         && isValidMetas(incoming())
-        && existing().ownerId == request.auth.uid
-        && incoming().ownerId == existing().ownerId
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['Gasolina', 'Transporte', 'Alimentação', 'Lanche', 'Entretenimento', 'Contas', 'updatedBy', 'updatedAt']);
 
       allow delete: if false;
     }
